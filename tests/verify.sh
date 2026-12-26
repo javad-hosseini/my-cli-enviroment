@@ -156,8 +156,20 @@ case "$CLI_PROFILE" in
         check_cmd_any "tealdeer" tldr tealdeer
         check_cmd "lazygit" "lazygit"
         check_cmd "fastfetch" "fastfetch"
+        check_cmd "pay-respects" "pay-respects"
+        if command -v pay-respects >/dev/null 2>&1 && pay-respects --version >/dev/null 2>&1; then
+            pass_msg "Runtime smoke test passed: pay-respects --version"
+        else
+            fail_msg "Runtime smoke test failed: pay-respects --version"
+        fi
         ;;
 esac
+
+if [ "${INSTALL_RUST_DUFS:-0}" = "1" ]; then
+    check_cmd "rustc" "rustc"
+    check_cmd "cargo" "cargo"
+    check_cmd "dufs" "dufs"
+fi
 
 if [ "$CLI_PROFILE" = "full" ]; then
     check_cmd "cliamp" "cliamp"
@@ -179,6 +191,10 @@ check_file ".p10k.zsh" "$HOME/.p10k.zsh"
 check_file ".tmux.conf" "$HOME/.tmux.conf"
 check_file "tmux-powerline config.sh" "$CONFIG_SH"
 check_file "modern-dark theme" "$MODERN_DARK_SH"
+if [ "${INSTALL_RUST_DUFS:-0}" = "1" ]; then
+    DUFS_INDEX_HTML="${XDG_CONFIG_HOME:-$HOME/.config}/dufs/assets/index.html"
+    check_file "dufs UI index.html" "$DUFS_INDEX_HTML"
+fi
 
 printf '\n[4/6] Checking Tmux Plugin Manager (TPM) & tmux-powerline:\n'
 check_dir "TPM Root" "$HOME/.tmux/plugins/tpm"
@@ -251,8 +267,8 @@ else
     pass_msg "Native 'cat' is preserved (cat is not aliased to bat)."
 fi
 
-if grep -qE "alias[[:space:]]+(htop|top)=" "$HOME/.zshrc" 2>/dev/null; then
-    fail_msg "$HOME/.zshrc contains forbidden alias for 'htop' or 'top'!"
+if grep -qE "alias[[:space:]]+(htop|btop|top)=" "$HOME/.zshrc" 2>/dev/null; then
+    fail_msg "$HOME/.zshrc contains forbidden alias for 'htop', 'btop', or 'top'!"
 else
     pass_msg "System monitors are independent ('btop' is btop, 'htop' is htop)."
 fi

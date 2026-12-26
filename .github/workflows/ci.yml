@@ -24,10 +24,10 @@ jobs:
           sudo apt-get install -y shellcheck shfmt zsh tmux
 
       - name: Run shellcheck
-        run: shellcheck -x install.sh install-debian.sh install-redhat.sh scripts/*.sh tests/*.sh bin/wtf
+        run: shellcheck -x install.sh install-debian.sh install-redhat.sh install-ghostty.sh scripts/*.sh tests/*.sh bin/wtf
 
       - name: Run shfmt
-        run: shfmt -d -i 4 -ci install.sh install-debian.sh install-redhat.sh scripts/*.sh tests/*.sh bin/wtf
+        run: shfmt -d -i 4 -ci install.sh install-debian.sh install-redhat.sh install-ghostty.sh scripts/*.sh tests/*.sh bin/wtf
 
       - name: Check zsh syntax
         run: zsh -n dotfiles/zshrc
@@ -83,6 +83,7 @@ jobs:
               before_baks="$(find "$HOME" -maxdepth 5 -name "*.bak.*" | sort)"
               bash scripts/05-deploy-dotfiles.sh
               bash scripts/06-tmux-powerline.sh
+              bash scripts/07-rust-dufs.sh
               after_baks="$(find "$HOME" -maxdepth 5 -name "*.bak.*" | sort)"
               if [ "$before_baks" != "$after_baks" ]; then
                 echo "ERROR: Unexpected backup files created on identical re-run:" >&2

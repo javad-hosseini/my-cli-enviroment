@@ -24,6 +24,12 @@ if [ -n "${HOME:-}" ]; then
         *":${HOME}/.local/bin:"*) ;;
         *) PATH="${HOME}/.local/bin${PATH:+:${PATH}}" ;;
     esac
+    _cli_cargo_bin="${CARGO_HOME:-$HOME/.cargo}/bin"
+    case ":${PATH:-}:" in
+        *":${_cli_cargo_bin}:"*) ;;
+        *) PATH="${_cli_cargo_bin}${PATH:+:${PATH}}" ;;
+    esac
+    unset _cli_cargo_bin
     export PATH
 fi
 

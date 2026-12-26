@@ -392,6 +392,78 @@ install_cliamp() {
     install_raw_binary "cliamp" "$url" "$sha" "cliamp"
 }
 
+install_pay_respects() {
+    if command -v pay-respects >/dev/null 2>&1; then
+        return 0
+    fi
+    log_info "Installing pay-respects standalone (v$PIN_PAY_RESPECTS_VERSION)..."
+    local target=""
+    local sha=""
+    case "${OS_KERNEL}:${ARCH}" in
+        Linux:x86_64)
+            target="x86_64-unknown-linux-musl"
+            sha="$PIN_PAY_RESPECTS_SHA256_LINUX_X86_64"
+            ;;
+        Linux:aarch64)
+            target="aarch64-unknown-linux-musl"
+            sha="$PIN_PAY_RESPECTS_SHA256_LINUX_AARCH64"
+            ;;
+        Darwin:x86_64)
+            target="x86_64-apple-darwin"
+            sha="$PIN_PAY_RESPECTS_SHA256_DARWIN_X86_64"
+            ;;
+        Darwin:aarch64)
+            target="aarch64-apple-darwin"
+            sha="$PIN_PAY_RESPECTS_SHA256_DARWIN_AARCH64"
+            ;;
+    esac
+    local asset="pay-respects-${PIN_PAY_RESPECTS_VERSION}-${target}.tar.zst"
+    local url="https://github.com/iffse/pay-respects/releases/download/v${PIN_PAY_RESPECTS_VERSION}/${asset}"
+
+    if is_dry_run; then
+        log_dry "Would download $url, verify SHA256 ($sha), and install pay-respects + helper modules -> $BIN_DIR/"
+        return 0
+    fi
+
+    if ! command -v zstd >/dev/null 2>&1; then
+        die "zstd is required to extract $asset."
+    fi
+
+    local tmp_dir
+    tmp_dir="$(mktemp -d)"
+    local archive_path="$tmp_dir/$asset"
+
+    if ! download_file "$url" "$archive_path"; then
+        rm -rf "$tmp_dir"
+        die "Failed to download pay-respects from $url"
+    fi
+
+    if ! verify_sha256 "$archive_path" "$sha"; then
+        rm -rf "$tmp_dir"
+        die "SHA256 verification failed for pay-respects ($asset)"
+    fi
+
+    if ! zstd -dc "$archive_path" | tar -xf - -C "$tmp_dir"; then
+        rm -rf "$tmp_dir"
+        die "Failed to extract pay-respects archive ($asset)"
+    fi
+
+    local bin_name
+    for bin_name in pay-respects _pay-respects-module-100-runtime-rules _pay-respects-fallback-100-request-ai; do
+        if [ -f "$tmp_dir/$bin_name" ]; then
+            install -m 755 "$tmp_dir/$bin_name" "$BIN_DIR/$bin_name"
+        fi
+    done
+
+    if [ ! -x "$BIN_DIR/pay-respects" ]; then
+        rm -rf "$tmp_dir"
+        die "Binary 'pay-respects' not found inside $asset"
+    fi
+
+    rm -rf "$tmp_dir"
+    log_info "Installed pay-respects -> $BIN_DIR/pay-respects"
+}
+
 install_wtf() {
     local wtf_src="$CLI_ROOT/bin/wtf"
     if [ ! -f "$wtf_src" ]; then
@@ -435,6 +507,9 @@ for tool in "${FALLBACK_TOOLS[@]}"; do
             ;;
         cliamp)
             install_cliamp
+            ;;
+        pay-respects)
+            install_pay_respects
             ;;
         wtf)
             install_wtf

@@ -1,0 +1,8 @@
+// Mode 1: 100% Solid (Ghostty at 85% opacity for both active and inactive windows)
+// Other windows remain standard opaque without transparency overrides.
+
+window-rule {
+    match app-id=r#"^com\.mitchellh\.ghostty$"#
+    draw-border-with-background false
+    opacity 0.85
+}

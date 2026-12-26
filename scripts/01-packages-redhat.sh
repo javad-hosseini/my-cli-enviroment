@@ -19,6 +19,9 @@ load_profile_manifest "$CLI_PROFILE"
 . "$SCRIPT_DIR/00-detect-os.sh"
 
 CORE_PKGS=(diffutils)
+if [ "${INSTALL_RUST_DUFS:-0}" = "1" ]; then
+    CORE_PKGS+=("gcc")
+fi
 OPT_PKGS=()
 WANT_LAZYGIT=0
 WANT_BAT=0
@@ -26,7 +29,7 @@ WANT_FD=0
 
 for tool in "${PROFILE_TOOLS[@]}"; do
     case "$tool" in
-        zsh | tmux | bc | git | wget | tar | unzip | xz | ca-certificates | psmisc | fontconfig)
+        zsh | tmux | bc | git | wget | tar | unzip | xz | zstd | ca-certificates | psmisc | fontconfig)
             CORE_PKGS+=("$tool")
             ;;
         curl)
@@ -50,7 +53,7 @@ for tool in "${PROFILE_TOOLS[@]}"; do
             OPT_PKGS+=("lazygit")
             WANT_LAZYGIT=1
             ;;
-        cliamp)
+        cliamp | pay-respects)
             # Handled by 03-tools-fallback.sh
             ;;
         *)

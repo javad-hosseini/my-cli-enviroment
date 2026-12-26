@@ -27,7 +27,7 @@ WANT_FD=0
 
 for tool in "${PROFILE_TOOLS[@]}"; do
     case "$tool" in
-        zsh | tmux | bc | git | curl | wget | tar | unzip | ca-certificates | fzf | psmisc | htop | btop | fontconfig)
+        zsh | tmux | bc | git | curl | wget | tar | unzip | zstd | ca-certificates | fzf | psmisc | htop | btop | fontconfig)
             CORE_PKGS+=("$tool")
             ;;
         xz)
@@ -50,7 +50,7 @@ for tool in "${PROFILE_TOOLS[@]}"; do
         glow)
             WANT_GLOW=1
             ;;
-        cliamp)
+        cliamp | pay-respects)
             # Handled by 03-tools-fallback.sh
             ;;
         *)
@@ -61,6 +61,10 @@ done
 
 if [ "$WANT_EZA" -eq 1 ] || [ "$WANT_GLOW" -eq 1 ]; then
     CORE_PKGS+=("gnupg")
+fi
+
+if [ "${INSTALL_RUST_DUFS:-0}" = "1" ]; then
+    CORE_PKGS+=("build-essential")
 fi
 
 log_info "Updating apt package repositories..."

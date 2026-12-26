@@ -1,0 +1,7 @@
+theme = TokyoNight
+window-decoration = client
+window-theme = ghostty
+gtk-titlebar = true
+gtk-tabs-location = top
+window-padding-y = 10,4
+custom-shader = shaders/cursor_smear.glsl

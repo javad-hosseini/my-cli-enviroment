@@ -32,7 +32,7 @@ plugins=(
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 
 # User PATH
-export PATH="$HOME/.local/bin:$HOME/bin:$PATH"
+export PATH="$HOME/.local/bin:$HOME/bin:${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
 
 # ==============================================================================
 # History & Shell Behavior
@@ -146,6 +146,23 @@ fi
 
 # Modern Git TUI (btop is btop, htop is htop)
 command -v lazygit >/dev/null 2>&1 && alias lg='lazygit'
+
+# dufs file server helper using deployed custom web UI (native dufs remains untouched)
+if command -v dufs >/dev/null 2>&1; then
+  dufs-ui() {
+    local assets_dir="${XDG_CONFIG_HOME:-$HOME/.config}/dufs/assets"
+    if [ -f "$assets_dir/index.html" ]; then
+      dufs --assets "$assets_dir" "$@"
+    else
+      dufs "$@"
+    fi
+  }
+fi
+
+# pay-respects command correction (fast Rust replacement for thefuck; default alias: f)
+if command -v pay-respects >/dev/null 2>&1; then
+  eval "$(pay-respects zsh --alias)"
+fi
 
 # Terminal utilities
 alias sik='clear'

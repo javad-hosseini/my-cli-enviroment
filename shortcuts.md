@@ -29,6 +29,8 @@ This guide documents all active keyboard shortcuts, fuzzy search integrations, i
 | **`sik`** | **Fast Clear** | Clears the terminal screen (`alias sik='clear'`). |
 | **`tldr <command>`** | **Cheat Sheets** | Practical, copy-pasteable command examples (e.g. `tldr tar`, `tldr rsync`). |
 | **`cliamp`** | **Audio Player** | Terminal audio workstation with visualizer, 10-band EQ, and streaming support. |
+| **`dufs-ui`** | **Web File Server** | Launches `dufs` with the custom deployed web UI (`~/.config/dufs/assets/index.html`). |
+| **`f`** | **Command Fixer** | Suggests fixes for mistyped previous commands via `pay-respects` (also `Ctrl+X Ctrl+X` inline). |
 | **`Prefix + |` / `-`** | **Tmux Splits** | Split tmux window horizontally or vertically retaining current path (`Prefix` = `Ctrl+b`). |
 | **`Prefix + h/j/k/l`** | **Tmux Navigation** | Vim-style movement between active tmux panes. |
 
@@ -198,6 +200,8 @@ Your prompt is powered by **Powerlevel10k** with instant startup caching and Ner
 | Command | Action | Description |
 | :--- | :--- | :--- |
 | **`wtf`** | Server Context | Displays instant server context: Internal IP, directory, user, hostname, public IP, OS release, and uptime. |
+| **`dufs-ui [flags]`** | File Transfer UI | Runs `dufs --assets ~/.config/dufs/assets "$@"` (e.g. `dufs-ui -A -p 5000`); native `dufs` remains untouched. |
+| **`f`** | Fix Last Command | Runs `pay-respects` on the previous mistyped command (`Ctrl+X Ctrl+X` fixes inline). |
 | **`siktir <process>`** | Terminate Process | Kills all running process instances by name (`killall <proc>`). Supports tab completion (`siktir chro<tab>`). |
 | **`sik`** | Fast Clear | Clears the terminal screen (`alias sik='clear'`). |
 | **`clear`** | System Clear | Native terminal clear command (remains fully active). |

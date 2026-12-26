@@ -21,10 +21,10 @@ load_profile_manifest "$CLI_PROFILE"
 PACKAGES=()
 for tool in "${PROFILE_TOOLS[@]}"; do
     case "$tool" in
-        zsh | tmux | bc | git | curl | wget | tar | unzip | xz | ca-certificates | fzf | psmisc | htop | eza | bat | fd | zoxide | btop | tealdeer | lazygit | glow | fastfetch | fontconfig)
+        zsh | tmux | bc | git | curl | wget | tar | unzip | xz | zstd | ca-certificates | fzf | psmisc | htop | eza | bat | fd | zoxide | btop | tealdeer | lazygit | glow | fastfetch | fontconfig)
             PACKAGES+=("$tool")
             ;;
-        cliamp)
+        cliamp | pay-respects)
             # Handled by 03-tools-fallback.sh
             ;;
         *)
@@ -32,6 +32,10 @@ for tool in "${PROFILE_TOOLS[@]}"; do
             ;;
     esac
 done
+
+if [ "${INSTALL_RUST_DUFS:-0}" = "1" ]; then
+    PACKAGES+=("gcc")
+fi
 
 if [ "${#PACKAGES[@]}" -gt 0 ]; then
     log_info "Installing packages via pacman (${CLI_PROFILE} profile)..."

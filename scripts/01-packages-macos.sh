@@ -31,10 +31,10 @@ fi
 PACKAGES=()
 for tool in "${PROFILE_TOOLS[@]}"; do
     case "$tool" in
-        zsh | tmux | bc | git | curl | wget | fzf | htop | eza | bat | fd | zoxide | btop | tealdeer | lazygit | glow | fastfetch)
+        zsh | tmux | bc | git | curl | wget | zstd | fzf | htop | eza | bat | fd | zoxide | btop | tealdeer | lazygit | glow | fastfetch)
             PACKAGES+=("$tool")
             ;;
-        psmisc | ca-certificates | fontconfig | tar | unzip | xz | cliamp)
+        psmisc | ca-certificates | fontconfig | tar | unzip | xz | cliamp | pay-respects)
             # System-provided on macOS, Linux-only, or handled by 03-tools-fallback.sh
             ;;
         *)

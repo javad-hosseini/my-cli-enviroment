@@ -69,7 +69,10 @@ bash "$SCRIPTS_DIR/05-deploy-dotfiles.sh" "${SUB_ARGS[@]}"
 # 7. Setup & Configure Tmux, TPM & tmux-powerline
 bash "$SCRIPTS_DIR/06-tmux-powerline.sh" "${SUB_ARGS[@]}"
 
-# 8. Run Health & Verification Checks (skipped during --dry-run)
+# 8. Install Rust/Cargo, dufs File Server & Custom Web UI
+bash "$SCRIPTS_DIR/07-rust-dufs.sh" "${SUB_ARGS[@]}"
+
+# 9. Run Health & Verification Checks (skipped during --dry-run)
 if is_dry_run; then
     printf '\n'
     log_dry "Dry-run complete (profile: $CLI_PROFILE). Skipping tests/verify.sh; no system changes were made."

@@ -40,6 +40,10 @@ The installer combines native distribution packages with pinned, SHA256-verified
 | **`glow`** | `server+` | Charm Apt / `dnf` / `pacman` / `brew` / Fallback | `glow` (`~/.local/bin/glow` fallback) | Terminal Markdown reader with styling and pager support. |
 | **`fastfetch`** | `server+` | `apt` / `dnf` / `pacman` / `brew` / Fallback | `fastfetch` (`~/.local/bin/fastfetch` fallback) | Fast system hardware and OS summary tool. |
 | **`cliamp`** | `full` | Verified GitHub Release (`bjarneo/cliamp`) | `~/.local/bin/cliamp` | Retro Winamp 2.x audio player with visualizers, 10-band EQ, and streaming support. |
+| **Rust & Cargo (`rustup`)** | `server+` | Verified `rustup-init` binary (`manifests/pins.env`) | `~/.cargo/bin/{rustc,cargo,rustup}` | Minimal stable Rust toolchain installed without blind `curl \| sh` (`build-essential` on Debian, `gcc` on RHEL/Arch). |
+| **`dufs`** | `server+` | Cargo (`cargo install --locked --version <PIN_DUFS_VERSION> dufs`) | `~/.cargo/bin/dufs` | Lightweight HTTP/WebDAV file server compiled from crates.io via Cargo. |
+| **`dufs` Web UI (`index.html`)** | `server+` | Repo File ([`index.html`](index.html)) | `~/.config/dufs/assets/index.html` | Self-contained responsive web UI for `dufs` (`?json`, `?zip`, upload/delete/rename/mkdir, preview, search, auth, light/dark theme). |
+| **`pay-respects`** | `server+` | Verified GitHub Release (`iffse/pay-respects`, `.tar.zst`) | `~/.local/bin/pay-respects` *(+ helper modules)* | Fast Rust command corrector (`f`, `Ctrl+X Ctrl+X`, `command_not_found_handler`). |
 | **Nerd Fonts (`Iosevka` / `MesloLGS NF`)** | `full` | Pinned GitHub Release (`manifests/pins.env`) | `~/.local/share/fonts/NerdFonts` *(Linux)*<br>`~/Library/Fonts/NerdFonts` *(macOS)* | Unicode developer typography for Powerline glyphs and file/folder icons. |
 
 ---
@@ -158,6 +162,22 @@ The deployed `~/.zshrc` (from [`dotfiles/zshrc`](dotfiles/zshrc)) contains:
 6. **`wtf` Server Context Utility (`bin/wtf`)**:
    - Installed from [`bin/wtf`](bin/wtf) into `~/.local/bin/wtf` (and `/usr/local/bin/wtf` when writable or `sudo` is available).
    - Prints internal IP (`hostname -I`, `ip route`, or `ipconfig`), working directory, date/time, user/UID, FQDN hostname, public IP (HTTPS check via `checkip.amazonaws.com` / `api.ipify.org`, skipped when `WTF_OFFLINE=1`), OS name (`/etc/os-release` or `sw_vers` on macOS), and uptime.
+7. **Rust/Cargo, `dufs`, and Custom Web UI (`scripts/07-rust-dufs.sh`)**:
+   - Enabled in `server` and `full` profiles (`INSTALL_RUST_DUFS=1`).
+   - Adds C compiler build dependencies needed by `dufs` (`ring` crate): `build-essential` on Debian/Ubuntu, `gcc` on RHEL/Fedora/AlmaLinux/Rocky/Arch, and Xcode Command Line Tools (`clang`/`cc`) on macOS.
+   - Downloads the pinned `rustup-init` binary (`PIN_RUSTUP_VERSION` in [`manifests/pins.env`](manifests/pins.env)), verifies its SHA256 checksum, and installs the `minimal` `stable` toolchain with `--no-modify-path` (`${CARGO_HOME:-$HOME/.cargo}/bin` is added to `PATH` by both `scripts/lib.sh` and `dotfiles/zshrc`).
+   - Compiles and installs pinned `dufs` with `cargo install --locked --version "$PIN_DUFS_VERSION" dufs`.
+   - Deploys the repository root [`index.html`](index.html) to `${XDG_CONFIG_HOME:-$HOME/.config}/dufs/assets/index.html` using `deploy_file` (idempotent `cmp -s` check with `*.bak.<timestamp>` backups when modified).
+   - Exposes the `dufs-ui` shell function in `~/.zshrc` (leaves native `dufs` untouched):
+     ```bash
+     dufs-ui -A -p 5000                # Serve current directory with upload/delete/search/zip UI
+     dufs-ui -a admin:secret@/:rw .    # Enable auth with read/write access
+     dufs --assets ~/.config/dufs/assets -p 5000  # Equivalent direct invocation
+     ```
+8. **`pay-respects` Command Correction (`scripts/03-tools-fallback.sh` + `dotfiles/zshrc`)**:
+   - Enabled in `server` and `full` profiles (requires `zstd` for `.tar.zst` extraction; installed by `01-packages-*.sh`).
+   - Downloads the pinned, SHA256-verified `pay-respects` release (`PIN_PAY_RESPECTS_VERSION` in [`manifests/pins.env`](manifests/pins.env)) for Linux/macOS (`x86_64`/`aarch64`), extracts it with `zstd -dc | tar -xf -`, and installs `pay-respects` along with its `_pay-respects-module-100-runtime-rules` and `_pay-respects-fallback-100-request-ai` helpers into `~/.local/bin/`.
+   - Initialized in `~/.zshrc` via `eval "$(pay-respects zsh --alias)"` (default alias `f`, inline `Ctrl+X Ctrl+X`, and `command_not_found_handler`). Replaces unmaintained `thefuck`, which crashes on Python 3.12–3.14 due to removed `distutils` and `imp` modules.
 
 ---
 
@@ -210,11 +230,15 @@ git -C ~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting pull
 
 # Update cliamp (if installed via full profile)
 cliamp upgrade
+
+# Update Rust toolchain and rebuild dufs (if installed via server/full profile)
+rustup update
+cargo install --locked dufs
 ```
 
 ### Backups & Rollback
 
-When `scripts/05-deploy-dotfiles.sh` or `scripts/06-tmux-powerline.sh` deploys a file (`~/.zshrc`, `~/.p10k.zsh`, `~/.tmux.conf`, `~/.config/tmux-powerline/config.sh`, or `~/.config/tmux-powerline/themes/modern-dark.sh`), it compares the source and destination with `cmp -s`:
+When `scripts/05-deploy-dotfiles.sh`, `scripts/06-tmux-powerline.sh`, or `scripts/07-rust-dufs.sh` deploys a file (`~/.zshrc`, `~/.p10k.zsh`, `~/.tmux.conf`, `~/.config/tmux-powerline/config.sh`, `~/.config/tmux-powerline/themes/modern-dark.sh`, or `~/.config/dufs/assets/index.html`), it compares the source and destination with `cmp -s`:
 - If the destination file is **identical**, it is left untouched and **no** backup is created.
 - If the destination file **differs**, a timestamped backup is created using the `*.bak.<timestamp>` convention (for example, `~/.zshrc.bak.20261225_120000`).
 

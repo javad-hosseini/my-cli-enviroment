@@ -31,7 +31,7 @@ Package lists and optional components are defined in [`manifests/profiles/`](man
 | Profile | Manifest | Included Components |
 | :--- | :--- | :--- |
 | **`minimal`** | [`manifests/profiles/minimal.env`](manifests/profiles/minimal.env) | Core shell stack (`zsh`, `tmux`, `bc`, `git`, `curl`, `wget`, `tar`, `unzip`, `ca-certificates`, `fzf`, `psmisc`), `wtf` (`bin/wtf`), Oh My Zsh + Powerlevel10k + plugins, dotfiles, and TPM + `tmux-powerline`. |
-| **`server`** | [`manifests/profiles/server.env`](manifests/profiles/server.env) | Everything in `minimal`, plus headless CLI tools (`htop`, `eza`, `bat`, `fd`, `zoxide`, `btop`, `tealdeer`, `lazygit`, `glow`, `fastfetch`) with pinned standalone fallbacks. |
+| **`server`** | [`manifests/profiles/server.env`](manifests/profiles/server.env) | Everything in `minimal`, plus headless CLI tools (`htop`, `eza`, `bat`, `fd`, `zoxide`, `btop`, `tealdeer`, `lazygit`, `glow`, `fastfetch`, `zstd`), Rust/Cargo (`rustup`), `dufs` + custom `index.html` web UI, and `pay-respects` (Rust command corrector). |
 | **`full`** *(default)* | [`manifests/profiles/full.env`](manifests/profiles/full.env) | Everything in `server`, plus `xz`, `fontconfig`, Nerd Fonts (`Iosevka Nerd Font` with `MesloLGS NF` fallback), and `cliamp` (`~/.local/bin/cliamp`). |
 
 ---
@@ -62,6 +62,10 @@ Package lists and optional components are defined in [`manifests/profiles/`](man
 | **Productivity** | **`glow`** | `glow` | Distro / Charm / Brew / Fallback | Terminal Markdown reader with typography, syntax formatting, and pager (`server+`). |
 | **Productivity** | **`tealdeer`** | `tldr` | Distro / Brew / Fallback | Blazing-fast Rust client providing instant copy-pasteable command examples (`server+`). |
 | **Productivity** | **`cliamp`** | `cliamp` | Verified GitHub Release | Retro Winamp 2.x audio player with 10-band EQ and visualizers (`full`). |
+| **Toolchain & Web** | **Rust & Cargo** | `rustc`, `cargo`, `rustup` | Verified `rustup-init` -> `~/.cargo/bin` | Minimal stable Rust toolchain pinned via `rustup` SHA256 (`server+`). |
+| **Toolchain & Web** | **`dufs`** | `dufs`, `dufs-ui` | `cargo install --locked` -> `~/.cargo/bin/dufs` | Lightweight HTTP/WebDAV file server compiled via Cargo (`server+`). |
+| **Toolchain & Web** | **`dufs` Web UI** | — | [`index.html`](index.html) -> `~/.config/dufs/assets/index.html` | Single-file responsive web UI (upload, download, preview, search, auth, dark mode) (`server+`). |
+| **Productivity** | **`pay-respects`** | `f`, `pay-respects` | Verified GitHub Release -> `~/.local/bin/pay-respects` | Fast Rust command corrector (replaces unmaintained `thefuck`) with inline `Ctrl+X Ctrl+X` (`server+`). |
 | **Custom Utils** | **`wtf`** | `wtf` | [`bin/wtf`](bin/wtf) -> `~/.local/bin/wtf` | Instant server context: Internal/Public IP, user, host, OS, uptime, directory (`minimal+`). |
 | **Custom Utils** | **`siktir`** | `siktir <proc>` | Shell Alias + Compdef | Process terminator aliasing `killall` or `pkill` when available (`minimal+`). |
 | **Typography** | **Iosevka Nerd Font** | — | `~/.local/share/fonts/NerdFonts/` *(Linux)*<br>`~/Library/Fonts/NerdFonts/` *(macOS)* | Unicode developer typography with full Powerline glyphs and file icons (`full`, with `MesloLGS NF` fallback). |
@@ -97,6 +101,20 @@ Dedicated wrappers for Debian/Ubuntu and Red Hat/Fedora also accept `--profile` 
 ./install-redhat.sh --profile full
 ```
 
+### Option 3: Desktop Ghostty Terminal Installer (Separate from Server Setup)
+For desktop workstations (not headless servers), a standalone installer installs **Ghostty**, **`chafa`**, and **`yazi`**, deploys the TokyoNight config & smooth cursor smear shader (`dotfiles/ghostty/`), optionally deploys the Niri `opacity-1-solid.kdl` rule (when `~/.config/niri` exists), and applies the Powerlevel10k `STATUS_OK` contrast fix to `~/.p10k.zsh`:
+
+```bash
+# Preview changes without modifying system packages or $HOME
+./install-ghostty.sh --dry-run
+
+# Install packages and deploy Ghostty configs
+./install-ghostty.sh
+
+# Deploy/update configs only (skip package installation)
+./install-ghostty.sh --skip-packages
+```
+
 ### Option 3: Deploying on a Remote Server via User-Created Tarball
 The repository does not bundle a pre-built archive. To ship a clean copy from your local checkout to a remote host:
 
@@ -121,7 +139,8 @@ All configuration files are versioned in [`dotfiles/`](dotfiles/) and deployed t
 | **Tmux Config** | `~/.tmux.conf` | 256-color support, mouse enabled, 1-based indexing, vim pane navigation, TPM hooks. |
 | **tmux-powerline** | `~/.config/tmux-powerline/config.sh` | Single-line status, centered window list, developer dark theme, 60/90 status lengths. |
 | **Dark Theme** | `~/.config/tmux-powerline/themes/modern-dark.sh` | Custom slate/cyan 256-color theme with session, host, git, load, date, and time. |
-| **Local Binaries** | `~/.local/bin/` | `wtf` (and standalone binaries `lazygit`, `eza`, `tldr`, `glow`, `cliamp`, `bat`, `fd`, `zoxide`, `fastfetch` when needed). |
+| **dufs Web UI** | `~/.config/dufs/assets/index.html` | Deployed from [`index.html`](index.html); served automatically by `dufs-ui` or `dufs --assets ~/.config/dufs/assets`. |
+| **Local Binaries** | `~/.local/bin/`, `~/.cargo/bin/` | `wtf` (plus standalone binaries when needed) and Rust/Cargo binaries (`rustc`, `cargo`, `rustup`, `dufs`). |
 
 ---
 
@@ -159,6 +178,8 @@ All configuration files are versioned in [`dotfiles/`](dotfiles/) and deployed t
 - **`tldr <command>`**: Practical copy-pasteable cheat sheet for any command (e.g. `tldr tar`, `tldr git`).
 - **`fastfetch`**: Fast hardware, kernel, and OS summary graphic.
 - **`cliamp`**: Retro terminal audio workstation and visualizer (`full` profile).
+- **`dufs-ui [flags] [path]`**: Starts `dufs` with the custom web UI at `~/.config/dufs/assets/index.html` (e.g., `dufs-ui -A -p 5000` for full upload/delete/search/zip access, or `dufs-ui -a user:pass@/:rw` for authentication; native `dufs` remains untouched).
+- **`f`**: Corrects your previous mistyped command via `pay-respects` (also supports inline `Ctrl+X Ctrl+X` and `command_not_found_handler`).
 
 ### 🪟 5. Tmux & tmux-powerline
 - **Prefix Key**: **`Ctrl + b`**
@@ -180,6 +201,8 @@ my-cli-enviroment/
 ├── install.sh                      # Universal master entrypoint (--profile, --dry-run)
 ├── install-debian.sh               # Dedicated Debian/Ubuntu installer (--profile, --dry-run)
 ├── install-redhat.sh               # Dedicated Red Hat/Fedora installer (--profile, --dry-run)
+├── install-ghostty.sh              # Standalone desktop Ghostty installer (--dry-run, --skip-packages)
+├── index.html                      # Custom single-file web UI for dufs file server
 ├── bin/
 │   └── wtf                         # Canonical server context & system state utility
 ├── manifests/
@@ -192,7 +215,8 @@ my-cli-enviroment/
 │   ├── zshrc                       # Core interactive shell dotfile
 │   ├── p10k.zsh                    # Powerlevel10k prompt configuration
 │   ├── tmux.conf                   # Tmux & TPM configuration
-│   └── tmux-powerline/             # tmux-powerline config.sh & modern-dark theme
+│   ├── tmux-powerline/             # tmux-powerline config.sh & modern-dark theme
+│   └── ghostty/                    # Desktop Ghostty config, cursor_smear.glsl & Niri opacity rule
 ├── scripts/
 │   ├── lib.sh                      # Shared logging, CLI parsing, sudo/proxy, SHA256 & deploy helpers
 │   ├── 00-detect-os.sh             # Detects OS, family, package manager, arch & sudo context
@@ -204,7 +228,8 @@ my-cli-enviroment/
 │   ├── 03-tools-fallback.sh        # Pinned, SHA256-verified standalone binary fallbacks & wtf install
 │   ├── 04-fonts.sh                 # Downloads and verifies Nerd Fonts (full profile)
 │   ├── 05-deploy-dotfiles.sh       # Idempotently deploys dotfiles to $HOME with *.bak.<timestamp>
-│   └── 06-tmux-powerline.sh        # Bootstraps pinned TPM, tmux-powerline & modern-dark theme
+│   ├── 06-tmux-powerline.sh        # Bootstraps pinned TPM, tmux-powerline & modern-dark theme
+│   └── 07-rust-dufs.sh             # Installs verified rustup/Cargo, pinned dufs & deploys index.html
 ├── tests/
 │   ├── verify.sh                   # Profile-aware end-to-end verification suite
 │   └── test-unit.sh                # Unit & contract test suite (--dry-run, idempotency, wtf, arch)
@@ -236,7 +261,7 @@ bash tests/test-unit.sh
 **What `tests/verify.sh` verifies:**
 1. **Profile-Aware Core Binaries**:
    - Always (`minimal`, `server`, `full`): `zsh`, `tmux`, `bc`, `fzf`, `wtf`, and at least one process terminator (`killall` or `pkill`).
-   - `server` & `full`: adds `eza`, `bat` (or `batcat`), `fd` (or `fdfind`), `zoxide`, `btop`, `htop`, `glow`, `tldr` (or `tealdeer`), `lazygit`, and `fastfetch`.
+   - `server` & `full`: adds `eza`, `bat` (or `batcat`), `fd` (or `fdfind`), `zoxide`, `btop`, `htop`, `glow`, `tldr` (or `tealdeer`), `lazygit`, `fastfetch`, `pay-respects` (with runtime `pay-respects --version` smoke check), `rustc`, `cargo`, `dufs`, and `~/.config/dufs/assets/index.html`.
    - `full`: adds `cliamp` and Nerd Font verification (`fc-list` match or font files in `~/.local/share/fonts/NerdFonts` / `~/Library/Fonts/NerdFonts`).
 2. **`wtf` Utility Check**: Verifies `wtf` is on `PATH`, passes `bash -n`, and exits `0` under `WTF_OFFLINE=1 wtf`.
 3. **Frameworks & Themes**: Validates Oh My Zsh, Powerlevel10k, and custom plugin directories.

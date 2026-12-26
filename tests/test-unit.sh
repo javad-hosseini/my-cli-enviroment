@@ -101,7 +101,7 @@ test_cli_argument_validation() {
     local script rc tmp_home
     tmp_home="$(make_isolated_home)"
 
-    for script in install.sh install-debian.sh install-redhat.sh tests/verify.sh; do
+    for script in install.sh install-debian.sh install-redhat.sh scripts/07-rust-dufs.sh tests/verify.sh; do
         rc=0
         HOME="$tmp_home" bash "$CLI_ROOT/$script" --profile foo >/dev/null 2>&1 || rc=$?
         if [ "$rc" -eq 2 ]; then
@@ -596,6 +596,226 @@ test_verify_profile_precedence() {
     fi
 }
 
+# ==============================================================================
+# 10. 07-rust-dufs.sh profile gating, dry-run, arch check & UI idempotency
+# ==============================================================================
+test_rust_dufs() {
+    printf '[10/10] Testing 07-rust-dufs.sh gating, --dry-run, arch rejection & UI idempotency...\n'
+    local tmp_home xdg_cfg mock_bin out rc bak_count created profile
+
+    # 1. minimal profile skips cleanly without modifying HOME
+    tmp_home="$(make_isolated_home)"
+    rc=0
+    out="$(
+        HOME="$tmp_home" XDG_CONFIG_HOME="$tmp_home/.config" \
+            bash "$CLI_ROOT/scripts/07-rust-dufs.sh" --profile minimal 2>&1
+    )" || rc=$?
+    created="$(find "$tmp_home" -mindepth 1 2>/dev/null || true)"
+    if [ "$rc" -eq 0 ] && [ -z "$created" ] && grep -qi "skipping" <<<"$out"; then
+        pass_test "07-rust-dufs.sh --profile minimal skips cleanly"
+    else
+        fail_test "07-rust-dufs.sh --profile minimal skip" "rc=$rc created='$created' out='$out'"
+    fi
+
+    # 2. --dry-run on server and full touches nothing and plans rustup-init, cargo, index.html
+    local clean_bin util util_path
+    clean_bin="$(mktemp -d "$TMP_ROOT/clean-bin.XXXXXX")"
+    for util in bash dirname mkdir uname id date cmp sha256sum find tr head wc cat grep sed awk env; do
+        util_path="$(command -v "$util" 2>/dev/null || true)"
+        if [ -n "$util_path" ]; then
+            ln -sf "$util_path" "$clean_bin/$util"
+        fi
+    done
+
+    for profile in server full; do
+        tmp_home="$(make_isolated_home)"
+        rc=0
+        out="$(
+            HOME="$tmp_home" XDG_CONFIG_HOME="$tmp_home/.config" \
+                CARGO_HOME="$tmp_home/.cargo" RUSTUP_HOME="$tmp_home/.rustup" \
+                PATH="$clean_bin" \
+                bash "$CLI_ROOT/scripts/07-rust-dufs.sh" --dry-run --profile "$profile" 2>&1
+        )" || rc=$?
+        created="$(find "$tmp_home" -mindepth 1 2>/dev/null || true)"
+        if [ "$rc" -eq 0 ] && [ -z "$created" ] &&
+            grep -q "rustup-init" <<<"$out" &&
+            grep -q "cargo install --locked" <<<"$out" &&
+            grep -q "index.html" <<<"$out"; then
+            pass_test "07-rust-dufs.sh --dry-run --profile $profile (exit 0, isolated HOME untouched)"
+        else
+            fail_test "07-rust-dufs.sh --dry-run --profile $profile" "rc=$rc created='$created' out='$out'"
+        fi
+    done
+
+    # 3. Unsupported architecture rejected
+    mock_bin="$(mktemp -d "$TMP_ROOT/mock-rust-arch.XXXXXX")"
+    tmp_home="$(make_isolated_home)"
+    create_mock_uname "$mock_bin" "armv7l" "Linux"
+    rc=0
+    out="$(
+        HOME="$tmp_home" PATH="$mock_bin:$PATH" \
+            bash "$CLI_ROOT/scripts/07-rust-dufs.sh" --profile server 2>&1
+    )" || rc=$?
+    if [ "$rc" -ne 0 ] && grep -qi "unsupported architecture" <<<"$out"; then
+        pass_test "07-rust-dufs.sh rejects unsupported architecture armv7l (rc=$rc)"
+    else
+        fail_test "07-rust-dufs.sh unsupported architecture check" "rc=$rc out='$out'"
+    fi
+
+    # 4. Idempotent index.html deployment with mock rustc/cargo/dufs
+    tmp_home="$(make_isolated_home)"
+    xdg_cfg="$tmp_home/.config"
+    mock_bin="$(mktemp -d "$TMP_ROOT/mock-dufs.XXXXXX")"
+    for tool in rustc cargo dufs; do
+        cat >"$mock_bin/$tool" <<EOF
+#!/usr/bin/env bash
+printf '%s mock 1.0.0\n' "$tool"
+EOF
+        chmod +x "$mock_bin/$tool"
+    done
+
+    rc=0
+    HOME="$tmp_home" XDG_CONFIG_HOME="$xdg_cfg" PATH="$mock_bin:$PATH" \
+        bash "$CLI_ROOT/scripts/07-rust-dufs.sh" --profile server >/dev/null 2>&1 || rc=$?
+    bak_count="$(find "$tmp_home" -name '*.bak.*' 2>/dev/null | wc -l | tr -d '[:space:]')"
+    if [ "$rc" -eq 0 ] && cmp -s "$CLI_ROOT/index.html" "$xdg_cfg/dufs/assets/index.html" && [ "$bak_count" -eq 0 ]; then
+        pass_test "07-rust-dufs.sh 1st run deploys index.html with 0 backups"
+    else
+        fail_test "07-rust-dufs.sh 1st run" "rc=$rc bak_count=$bak_count"
+    fi
+
+    rc=0
+    HOME="$tmp_home" XDG_CONFIG_HOME="$xdg_cfg" PATH="$mock_bin:$PATH" \
+        bash "$CLI_ROOT/scripts/07-rust-dufs.sh" --profile server >/dev/null 2>&1 || rc=$?
+    bak_count="$(find "$tmp_home" -name '*.bak.*' 2>/dev/null | wc -l | tr -d '[:space:]')"
+    if [ "$rc" -eq 0 ] && [ "$bak_count" -eq 0 ]; then
+        pass_test "07-rust-dufs.sh 2nd run with unchanged index.html creates 0 backups"
+    else
+        fail_test "07-rust-dufs.sh 2nd run idempotency" "rc=$rc bak_count=$bak_count"
+    fi
+
+    printf '<!-- modified -->\n' >"$xdg_cfg/dufs/assets/index.html"
+    rc=0
+    HOME="$tmp_home" XDG_CONFIG_HOME="$xdg_cfg" PATH="$mock_bin:$PATH" \
+        bash "$CLI_ROOT/scripts/07-rust-dufs.sh" --profile server >/dev/null 2>&1 || rc=$?
+    bak_count="$(find "$xdg_cfg/dufs/assets" -name 'index.html.bak.*' 2>/dev/null | wc -l | tr -d '[:space:]')"
+    if [ "$rc" -eq 0 ] && cmp -s "$CLI_ROOT/index.html" "$xdg_cfg/dufs/assets/index.html" && [ "$bak_count" -eq 1 ]; then
+        pass_test "07-rust-dufs.sh backs up modified index.html before overwrite"
+    else
+        fail_test "07-rust-dufs.sh modified backup check" "rc=$rc bak_count=$bak_count"
+    fi
+}
+
+# ==============================================================================
+# 11. pay-respects dry-run & dotfiles native command preservation
+# ==============================================================================
+test_pay_respects_and_native_commands() {
+    printf '[11/11] Testing pay-respects dry-run & native command preservation...\n'
+    local tmp_home clean_bin util util_path out rc created
+
+    clean_bin="$(mktemp -d "$TMP_ROOT/clean-pr-bin.XXXXXX")"
+    for util in bash dirname mkdir uname id date cmp sha256sum find tr head wc cat grep sed awk env; do
+        util_path="$(command -v "$util" 2>/dev/null || true)"
+        if [ -n "$util_path" ]; then
+            ln -sf "$util_path" "$clean_bin/$util"
+        fi
+    done
+
+    tmp_home="$(make_isolated_home)"
+    rc=0
+    out="$(
+        HOME="$tmp_home" PATH="$clean_bin" \
+            bash "$CLI_ROOT/scripts/03-tools-fallback.sh" --dry-run --profile server 2>&1
+    )" || rc=$?
+    created="$(find "$tmp_home" -mindepth 1 2>/dev/null || true)"
+    if [ "$rc" -eq 0 ] && [ -z "$created" ] &&
+        grep -q "pay-respects-" <<<"$out" &&
+        grep -q "helper modules" <<<"$out"; then
+        pass_test "03-tools-fallback.sh --dry-run --profile server plans pay-respects with untouched HOME"
+    else
+        fail_test "03-tools-fallback.sh pay-respects dry-run" "rc=$rc created='$created' out='$out'"
+    fi
+
+    if ! grep -qE "alias[[:space:]]+(cat|htop|btop|top)=" "$CLI_ROOT/dotfiles/zshrc"; then
+        pass_test "dotfiles/zshrc keeps cat, htop, btop, and top unaliased"
+    else
+        fail_test "dotfiles/zshrc native command check" "found forbidden alias for cat/htop/btop/top"
+    fi
+}
+
+# ==============================================================================
+# 12. install-ghostty.sh CLI flags, dry-run, idempotency & p10k STATUS_OK patch
+# ==============================================================================
+test_ghostty_installer() {
+    printf '[12/12] Testing install-ghostty.sh flags, --dry-run, idempotency & p10k fix...\n'
+    local tmp_home xdg_cfg out rc bak_count created
+
+    tmp_home="$(make_isolated_home)"
+    rc=0
+    HOME="$tmp_home" bash "$CLI_ROOT/install-ghostty.sh" --help >/dev/null 2>&1 || rc=$?
+    if [ "$rc" -eq 0 ]; then
+        pass_test "install-ghostty.sh --help exits 0"
+    else
+        fail_test "install-ghostty.sh --help exits 0" "got rc=$rc"
+    fi
+
+    rc=0
+    HOME="$tmp_home" bash "$CLI_ROOT/install-ghostty.sh" --bogus >/dev/null 2>&1 || rc=$?
+    if [ "$rc" -eq 2 ]; then
+        pass_test "install-ghostty.sh --bogus exits 2"
+    else
+        fail_test "install-ghostty.sh --bogus exits 2" "got rc=$rc"
+    fi
+
+    # --dry-run leaves isolated HOME untouched
+    tmp_home="$(make_isolated_home)"
+    rc=0
+    out="$(
+        HOME="$tmp_home" XDG_CONFIG_HOME="$tmp_home/.config" \
+            bash "$CLI_ROOT/install-ghostty.sh" --dry-run 2>&1
+    )" || rc=$?
+    created="$(find "$tmp_home" -mindepth 1 2>/dev/null || true)"
+    if [ "$rc" -eq 0 ] && [ -z "$created" ] &&
+        grep -q "config.ghostty" <<<"$out" &&
+        grep -q "cursor_smear.glsl" <<<"$out"; then
+        pass_test "install-ghostty.sh --dry-run (exit 0, isolated HOME untouched)"
+    else
+        fail_test "install-ghostty.sh --dry-run" "rc=$rc created='$created' out='$out'"
+    fi
+
+    # --skip-packages deploys config, shader, Niri rule, and patches ~/.p10k.zsh idempotently
+    tmp_home="$(make_isolated_home)"
+    xdg_cfg="$tmp_home/.config"
+    mkdir -p "$xdg_cfg/niri"
+    cp "$CLI_ROOT/dotfiles/p10k.zsh" "$tmp_home/.p10k.zsh"
+
+    rc=0
+    HOME="$tmp_home" XDG_CONFIG_HOME="$xdg_cfg" \
+        bash "$CLI_ROOT/install-ghostty.sh" --skip-packages >/dev/null 2>&1 || rc=$?
+    if [ "$rc" -eq 0 ] &&
+        cmp -s "$CLI_ROOT/dotfiles/ghostty/config.ghostty" "$xdg_cfg/ghostty/config.ghostty" &&
+        cmp -s "$CLI_ROOT/dotfiles/ghostty/shaders/cursor_smear.glsl" "$xdg_cfg/ghostty/shaders/cursor_smear.glsl" &&
+        cmp -s "$CLI_ROOT/dotfiles/ghostty/niri/opacity-1-solid.kdl" "$xdg_cfg/niri/modes/opacity-1-solid.kdl" &&
+        grep -q "POWERLEVEL9K_STATUS_OK_FOREGROUND='#9ece6a'" "$tmp_home/.p10k.zsh" &&
+        grep -q "POWERLEVEL9K_STATUS_OK_BACKGROUND='#3b4261'" "$tmp_home/.p10k.zsh" &&
+        grep -q "POWERLEVEL9K_STATUS_OK_PIPE_FOREGROUND='#9ece6a'" "$tmp_home/.p10k.zsh" &&
+        grep -q "POWERLEVEL9K_STATUS_OK_PIPE_BACKGROUND='#3b4261'" "$tmp_home/.p10k.zsh"; then
+        pass_test "install-ghostty.sh deploys Ghostty, shader, Niri rule & patches p10k STATUS_OK"
+    else
+        fail_test "install-ghostty.sh 1st run deploy" "rc=$rc"
+    fi
+
+    bak_count="$(find "$tmp_home" -name '*.bak.*' 2>/dev/null | wc -l | tr -d '[:space:]')"
+    rc=0
+    HOME="$tmp_home" XDG_CONFIG_HOME="$xdg_cfg" \
+        bash "$CLI_ROOT/install-ghostty.sh" --skip-packages >/dev/null 2>&1 || rc=$?
+    if [ "$rc" -eq 0 ] && [ "$(find "$tmp_home" -name '*.bak.*' 2>/dev/null | wc -l | tr -d '[:space:]')" -eq "$bak_count" ]; then
+        pass_test "install-ghostty.sh 2nd run creates 0 redundant backups"
+    else
+        fail_test "install-ghostty.sh 2nd run idempotency" "rc=$rc before=$bak_count"
+    fi
+}
+
 printf '==========================================================\n'
 printf ' Running Unit & Contract Tests\n'
 printf '==========================================================\n'
@@ -609,6 +829,9 @@ test_zshrc_siktir_alias
 test_detect_os
 test_pins_and_debian_https
 test_verify_profile_precedence
+test_rust_dufs
+test_pay_respects_and_native_commands
+test_ghostty_installer
 
 printf '\n==========================================================\n'
 if [ "$FAILED" -eq 0 ]; then
