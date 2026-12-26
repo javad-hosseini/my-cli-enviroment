@@ -6,15 +6,33 @@ A complete, production-ready, one-click command-line environment engineered for 
 
 ## 🌟 Philosophy & Overview
 
-When managing multiple remote servers or setting up a fresh workstation, manual terminal configuration is slow, repetitive, and inconsistent. This environment packages a modern, high-performance terminal stack into an automated, zero-configuration installer:
+When managing multiple remote servers or setting up a fresh workstation, manual terminal configuration is slow, repetitive, and inconsistent. This environment packages a modern, high-performance terminal stack into an automated, profile-driven installer:
 
-1. **One-Click Turnkey Setup**: Run a single script (`./install.sh`) and get a fully configured shell, terminal multiplexer, fuzzy search, prompt, and modern CLI tools out of the box.
-2. **Universal Compatibility**: Native package installation for both **Red Hat / Fedora / AlmaLinux / CentOS** (`dnf`/`yum`) and **Debian / Ubuntu** (`apt`), with automated standalone binary fallbacks for unprivileged or minimal environments.
-3. **Ergonomic Safety & Respect for Standards**:
+1. **One-Click Turnkey Setup**: Run `./install.sh` to detect your OS and architecture, install packages, clone pinned plugins, deploy dotfiles, configure `tmux-powerline`, and run health verification.
+2. **Multi-OS & Multi-Arch Compatibility**:
+   - **Debian / Ubuntu** (`apt-get` — Debian, Ubuntu, Linux Mint, Pop!_OS, Raspbian)
+   - **Red Hat / Fedora** (`dnf`/`yum` — RHEL, Fedora, AlmaLinux, Rocky Linux, CentOS, Oracle Linux)
+   - **Arch Linux** (`pacman` — Arch, Manjaro, EndeavourOS)
+   - **macOS** (`brew` via Homebrew)
+   - **Architectures**: `x86_64` (`amd64`) and `aarch64` (`arm64`) with pinned, SHA256-verified standalone binary fallbacks (unsupported architectures fail explicitly rather than falling back to `x86_64`).
+3. **Composable Base Profiles & Safe Previews**: Choose `--profile minimal|server|full` (default: `full`) and preview any run with `--dry-run` before modifying system state or `$HOME`.
+4. **Reproducibility & Download Integrity**: Upstream repositories, plugins, TPM, Nerd Fonts, and fallback release binaries are pinned in [`manifests/pins.env`](manifests/pins.env) with SHA256 verification and `https://` apt sources (avoiding blind `curl | sh` installers).
+5. **Ergonomic Safety & Idempotent Backups**:
    - `cat` remains the native UNIX `cat` (not forcibly aliased); syntax-highlighted viewing is available via `bat` or `b`.
    - `htop` and `btop` operate as independent standalone utilities.
-   - Clean backups (`*.bak.<timestamp>`) are created before any existing configuration is modified.
-4. **Rich Information Visibility**: Powerlevel10k instant-prompt, Powerline status bars in tmux, live syntax highlighting, directory icons, and git state previews.
+   - Modified configuration files are backed up to `*.bak.<timestamp>`, and identical re-runs skip redundant backups via `cmp -s`.
+
+---
+
+## 🧩 Installation Profiles
+
+Package lists and optional components are defined in [`manifests/profiles/`](manifests/profiles/):
+
+| Profile | Manifest | Included Components |
+| :--- | :--- | :--- |
+| **`minimal`** | [`manifests/profiles/minimal.env`](manifests/profiles/minimal.env) | Core shell stack (`zsh`, `tmux`, `bc`, `git`, `curl`, `wget`, `tar`, `unzip`, `ca-certificates`, `fzf`, `psmisc`), `wtf` (`bin/wtf`), Oh My Zsh + Powerlevel10k + plugins, dotfiles, and TPM + `tmux-powerline`. |
+| **`server`** | [`manifests/profiles/server.env`](manifests/profiles/server.env) | Everything in `minimal`, plus headless CLI tools (`htop`, `eza`, `bat`, `fd`, `zoxide`, `btop`, `tealdeer`, `lazygit`, `glow`, `fastfetch`) with pinned standalone fallbacks. |
+| **`full`** *(default)* | [`manifests/profiles/full.env`](manifests/profiles/full.env) | Everything in `server`, plus `xz`, `fontconfig`, Nerd Fonts (`Iosevka Nerd Font` with `MesloLGS NF` fallback), and `cliamp` (`~/.local/bin/cliamp`). |
 
 ---
 
@@ -22,75 +40,88 @@ When managing multiple remote servers or setting up a fresh workstation, manual 
 
 | Category | Component / Tool | Command | Source / Location | Purpose & Out-of-the-Box Value |
 | :--- | :--- | :--- | :--- | :--- |
-| **Shell & Prompt** | **Zsh** | `zsh` | Distro Package | Modern interactive shell with advanced completion and programmability. |
-| **Shell & Prompt** | **Oh My Zsh** | — | `~/.oh-my-zsh` | Framework managing plugins, keybindings, and themes. |
-| **Shell & Prompt** | **Powerlevel10k** | `p10k` | OMZ Custom Theme | Fast, cached prompt displaying Git status, execution time, and exit codes. |
-| **Shell Plugins** | **`fzf-tab`** | `Tab` | OMZ Custom Plugin | Replaces static tab menus with interactive floating fuzzy-search popups. |
-| **Shell Plugins** | **`zsh-autosuggestions`**| `→` | OMZ Custom Plugin | Fish-like command history ghost suggestions as you type. |
-| **Shell Plugins** | **`zsh-syntax-highlighting`**| — | OMZ Custom Plugin | Real-time command syntax verification (green = valid, red = error). |
-| **Shell Plugins** | **`sudo` plugin** | `Esc` `Esc` | OMZ Plugin | Double-tap escape to prefix current or previous command with `sudo`. |
-| **Multiplexer** | **Tmux** | `tmux` | Distro Package | Persistent terminal sessions with multi-pane and multi-window workspace tiling. |
-| **Multiplexer** | **TPM** | — | `~/.tmux/plugins/tpm` | Tmux Plugin Manager handling automatic plugin lifecycle and loading. |
-| **Multiplexer** | **tmux-powerline** | — | `~/.tmux/plugins/tmux-powerline` | Segment-based status bar powered by custom `modern-dark` theme. |
-| **Modern CLI** | **`eza`** | `ls`, `ll`, `lt` | Distro / Fallback | Fast `ls` replacement with filetype icons, git indicators, and tree listings. |
-| **Modern CLI** | **`bat`** | `bat`, `b` | Distro / Fallback | Syntax-highlighting viewer for 200+ languages (native `cat` is preserved). |
-| **Modern CLI** | **`fzf`** | `Ctrl+R`, `Ctrl+T` | Distro Package | Interactive fuzzy finder with live `bat` syntax and `eza` tree previews. |
-| **Modern CLI** | **`fd`** | `fd` | Distro Package | Fast multithreaded file search honoring `.gitignore` rules. |
-| **Modern CLI** | **`zoxide`** | `z`, `zi` | Distro / Fallback | Smarter `cd` command that learns directories by frecency (frequency + recency). |
-| **System Monitors**| **`btop`** | `btop` | Distro Package | Graphical resource monitor with CPU, RAM, disk, network, and mouse support. |
-| **System Monitors**| **`htop`** | `htop` | Distro Package | Classic ncurses interactive process viewer (independent from `btop`). |
-| **System Monitors**| **`fastfetch`** | `fastfetch` | Distro Package | High-performance system hardware and OS information dashboard. |
-| **Productivity** | **`lazygit`** | `lazygit`, `lg` | Copr / Fallback | Interactive keyboard-driven Git staging, diffing, branching, and pushing. |
-| **Productivity** | **`glow`** | `glow` | Charm / Fallback | Terminal Markdown reader with typography, syntax formatting, and pager. |
-| **Productivity** | **`tealdeer`** | `tldr` | Distro / Fallback | Blazing-fast Rust client providing instant copy-pasteable command examples. |
-| **Productivity** | **`cliamp`** | `cliamp` | Standalone Binary | Retro Winamp 2.x audio player with 10-band EQ and visualizers. |
-| **Custom Utils** | **`wtf`** | `wtf` | Shell Function / Binary | Instant server context: Internal/Public IP, user, host, OS, uptime, directory. |
-| **Custom Utils** | **`siktir`** | `siktir <proc>` | Shell Alias + Compdef | Process terminator (`killall <process>` with Zsh tab-completion support). |
-| **Typography** | **Iosevka Nerd Font** | — | `~/.local/share/fonts/` | Unicode developer typography with full Powerline glyphs and file icons. |
+| **Shell & Prompt** | **Zsh** | `zsh` | Distro / Brew Package | Modern interactive shell with advanced completion and programmability (`minimal+`). |
+| **Shell & Prompt** | **Oh My Zsh** | — | `~/.oh-my-zsh` | Framework managing plugins, keybindings, and themes (pinned clone, `minimal+`). |
+| **Shell & Prompt** | **Powerlevel10k** | `p10k` | OMZ Custom Theme | Fast, cached prompt displaying Git status, execution time, and exit codes (`minimal+`). |
+| **Shell Plugins** | **`fzf-tab`** | `Tab` | OMZ Custom Plugin | Replaces static tab menus with interactive floating fuzzy-search popups (`minimal+`). |
+| **Shell Plugins** | **`zsh-autosuggestions`** | `→` | OMZ Custom Plugin | Fish-like command history ghost suggestions as you type (`minimal+`). |
+| **Shell Plugins** | **`zsh-syntax-highlighting`** | — | OMZ Custom Plugin | Real-time command syntax verification (green = valid, red = error) (`minimal+`). |
+| **Shell Plugins** | **`sudo` plugin** | `Esc` `Esc` | OMZ Plugin | Double-tap escape to prefix current or previous command with `sudo` (`minimal+`). |
+| **Multiplexer** | **Tmux** | `tmux` | Distro / Brew Package | Persistent terminal sessions with multi-pane and multi-window workspace tiling (`minimal+`). |
+| **Multiplexer** | **TPM** | — | `~/.tmux/plugins/tpm` | Tmux Plugin Manager handling automatic plugin lifecycle and loading (`minimal+`). |
+| **Multiplexer** | **tmux-powerline** | — | `~/.tmux/plugins/tmux-powerline` | Segment-based status bar powered by custom `modern-dark` theme (`minimal+`). |
+| **Modern CLI** | **`fzf`** | `Ctrl+R`, `Ctrl+T` | Distro / Brew Package | Interactive fuzzy finder with live `bat` syntax and `eza` tree previews (`minimal+`). |
+| **Modern CLI** | **`eza`** | `ls`, `ll`, `lt` | Distro / Brew / Fallback | Fast `ls` replacement with filetype icons, git indicators, and tree listings (`server+`). |
+| **Modern CLI** | **`bat`** | `bat`, `b` | Distro / Brew / Fallback | Syntax-highlighting viewer for 200+ languages; native `cat` is preserved (`server+`). |
+| **Modern CLI** | **`fd`** | `fd` | Distro / Brew / Fallback | Fast multithreaded file search honoring `.gitignore` rules (`server+`). |
+| **Modern CLI** | **`zoxide`** | `z`, `zi` | Distro / Brew / Fallback | Smarter `cd` command that learns directories by frecency (`server+`). |
+| **System Monitors** | **`btop`** | `btop` | Distro / Brew Package | Graphical resource monitor with CPU, RAM, disk, network, and mouse support (`server+`). |
+| **System Monitors** | **`htop`** | `htop` | Distro / Brew Package | Classic ncurses interactive process viewer, independent from `btop` (`server+`). |
+| **System Monitors** | **`fastfetch`** | `fastfetch` | Distro / Brew / Fallback | High-performance system hardware and OS information dashboard (`server+`). |
+| **Productivity** | **`lazygit`** | `lazygit`, `lg` | Distro / Copr / Brew / Fallback | Interactive keyboard-driven Git staging, diffing, branching, and pushing (`server+`). |
+| **Productivity** | **`glow`** | `glow` | Distro / Charm / Brew / Fallback | Terminal Markdown reader with typography, syntax formatting, and pager (`server+`). |
+| **Productivity** | **`tealdeer`** | `tldr` | Distro / Brew / Fallback | Blazing-fast Rust client providing instant copy-pasteable command examples (`server+`). |
+| **Productivity** | **`cliamp`** | `cliamp` | Verified GitHub Release | Retro Winamp 2.x audio player with 10-band EQ and visualizers (`full`). |
+| **Custom Utils** | **`wtf`** | `wtf` | [`bin/wtf`](bin/wtf) -> `~/.local/bin/wtf` | Instant server context: Internal/Public IP, user, host, OS, uptime, directory (`minimal+`). |
+| **Custom Utils** | **`siktir`** | `siktir <proc>` | Shell Alias + Compdef | Process terminator aliasing `killall` or `pkill` when available (`minimal+`). |
+| **Typography** | **Iosevka Nerd Font** | — | `~/.local/share/fonts/NerdFonts/` *(Linux)*<br>`~/Library/Fonts/NerdFonts/` *(macOS)* | Unicode developer typography with full Powerline glyphs and file icons (`full`, with `MesloLGS NF` fallback). |
 
 ---
 
 ## ⚡ Quick Start & Installation
 
 ### Option 1: Universal Auto-Detecting Installer (Recommended)
-Clones or downloads the repository and executes:
+Supports Debian/Ubuntu (`apt-get`), RHEL/Fedora/AlmaLinux/Rocky/CentOS (`dnf`/`yum`), Arch Linux (`pacman`), and macOS (`brew`):
+
 ```bash
+# Default full installation (all tools, Nerd Fonts, and cliamp)
 ./install.sh
+
+# Select a specific profile
+./install.sh --profile minimal
+./install.sh --profile server
+./install.sh --profile full
+
+# Preview every step without modifying system packages or $HOME
+./install.sh --dry-run --profile full
 ```
-The universal installer automatically identifies your Linux distribution, configures repositories, installs packages, sets up Oh My Zsh plugins, downloads standalone fallbacks, installs fonts, deploys dotfiles, configures tmux-powerline, and executes the complete health verification suite.
 
 ### Option 2: Distro-Specific Installers
+Dedicated wrappers for Debian/Ubuntu and Red Hat/Fedora also accept `--profile` and `--dry-run`:
+
 ```bash
-# For Ubuntu, Debian, Linux Mint, Pop!_OS (.deb / apt):
-./install-debian.sh
+# For Debian, Ubuntu, Linux Mint, Pop!_OS (.deb / apt-get):
+./install-debian.sh --profile server
 
 # For AlmaLinux, Fedora, RHEL, Rocky, CentOS (.rpm / dnf / yum):
-./install-redhat.sh
+./install-redhat.sh --profile full
 ```
 
-### Option 3: Deploying on a Remote Server via Tarball
-Copy the bundled standalone archive to any server:
+### Option 3: Deploying on a Remote Server via User-Created Tarball
+The repository does not bundle a pre-built archive. To ship a clean copy from your local checkout to a remote host:
+
 ```bash
+tar --exclude=.git -czf cli-environment.tar.gz -C .. my-cli-enviroment
 scp cli-environment.tar.gz user@remote-server:/tmp/
 ssh user@remote-server
-tar -xzf /tmp/cli-environment.tar.gz -C ~/CLI
-cd ~/CLI && ./install.sh
+mkdir -p ~/CLI && tar -xzf /tmp/cli-environment.tar.gz -C ~/CLI --strip-components=1
+cd ~/CLI && ./install.sh --profile server
 ```
 
 ---
 
 ## ⚙️ Out-of-the-Box Configuration Files
 
-All configuration files are versioned in [`dotfiles/`](dotfiles/) and deployed directly to user paths with automatic backup:
+All configuration files are versioned in [`dotfiles/`](dotfiles/) and deployed to user paths with idempotent `cmp -s` checks and `*.bak.<timestamp>` backups when existing files differ:
 
 | Configuration File | Installed Location | Key Settings & Customizations |
 | :--- | :--- | :--- |
-| **Zsh Config** | `~/.zshrc` | 50k command history, instant prompt, rich fzf previews, ergonomic aliases, `wtf` command. |
+| **Zsh Config** | `~/.zshrc` | 50k command history, instant prompt, rich fzf previews, ergonomic aliases, `siktir` (`killall`/`pkill`). |
 | **Powerlevel10k** | `~/.p10k.zsh` | Lean/Rainbow multi-segment prompt with Git status, exit codes, and execution timers. |
 | **Tmux Config** | `~/.tmux.conf` | 256-color support, mouse enabled, 1-based indexing, vim pane navigation, TPM hooks. |
 | **tmux-powerline** | `~/.config/tmux-powerline/config.sh` | Single-line status, centered window list, developer dark theme, 60/90 status lengths. |
 | **Dark Theme** | `~/.config/tmux-powerline/themes/modern-dark.sh` | Custom slate/cyan 256-color theme with session, host, git, load, date, and time. |
-| **Local Binaries** | `~/.local/bin/` | Standalone binaries (`lazygit`, `eza`, `tldr`, `glow`, `cliamp`, `wtf`, `bat`, `fd`). |
+| **Local Binaries** | `~/.local/bin/` | `wtf` (and standalone binaries `lazygit`, `eza`, `tldr`, `glow`, `cliamp`, `bat`, `fd`, `zoxide`, `fastfetch` when needed). |
 
 ---
 
@@ -120,14 +151,14 @@ All configuration files are versioned in [`dotfiles/`](dotfiles/) and deployed d
 - **`glow`**: Opens an interactive TUI browser of all Markdown files in the current folder.
 
 ### 🖥️ 4. System Monitoring & Utilities
-- **`wtf`**: Instant server context report (Internal IP, Public IP, directory, user, hostname, OS release, uptime).
+- **`wtf`**: Instant server context report (Internal IP, Public IP, directory, user, hostname, OS release, uptime; supports `WTF_OFFLINE=1` to skip external IP lookup).
 - **`btop`**: Modern resource monitor with real-time graphs for CPU, memory, disks, network, and full mouse support.
 - **`htop`**: Classic interactive process viewer (runs independently from `btop`).
-- **`siktir <process>`**: Terminates all running process instances by name (e.g. `siktir chro<tab>` -> `siktir chrome`).
+- **`siktir <process>`**: Terminates running process instances (`killall` when available, or `pkill` fallback; omitted if neither is installed).
 - **`sik`**: Fast screen clear (alias for `clear`).
 - **`tldr <command>`**: Practical copy-pasteable cheat sheet for any command (e.g. `tldr tar`, `tldr git`).
 - **`fastfetch`**: Fast hardware, kernel, and OS summary graphic.
-- **`cliamp`**: Full-featured retro terminal audio workstation and visualizer.
+- **`cliamp`**: Retro terminal audio workstation and visualizer (`full` profile).
 
 ### 🪟 5. Tmux & tmux-powerline
 - **Prefix Key**: **`Ctrl + b`**
@@ -144,54 +175,74 @@ All configuration files are versioned in [`dotfiles/`](dotfiles/) and deployed d
 
 ## 🏗️ Architecture & Pipeline Walkthrough
 
-The setup pipeline is modularized into dedicated scripts inside [`scripts/`](scripts/):
-
-```
-CLI/
-├── install.sh                  # Universal master entrypoint
-├── install-debian.sh           # Dedicated Debian/Ubuntu installer
-├── install-redhat.sh           # Dedicated Red Hat/Fedora installer
-├── dotfiles/                   # Portable configuration files
-│   ├── zshrc                   # Core interactive shell dotfile
-│   ├── p10k.zsh                # Powerlevel10k prompt configuration
-│   ├── tmux.conf               # Tmux & TPM configuration
-│   └── tmux-powerline/         # tmux-powerline config & modern-dark theme
+```text
+my-cli-enviroment/
+├── install.sh                      # Universal master entrypoint (--profile, --dry-run)
+├── install-debian.sh               # Dedicated Debian/Ubuntu installer (--profile, --dry-run)
+├── install-redhat.sh               # Dedicated Red Hat/Fedora installer (--profile, --dry-run)
+├── bin/
+│   └── wtf                         # Canonical server context & system state utility
+├── manifests/
+│   ├── pins.env                    # Pinned git refs, tool versions & SHA256 checksums
+│   └── profiles/
+│       ├── minimal.env             # Minimal base profile manifest
+│       ├── server.env              # Headless server profile manifest
+│       └── full.env                # Full profile manifest (tools, Nerd Fonts, cliamp)
+├── dotfiles/                       # Portable configuration files
+│   ├── zshrc                       # Core interactive shell dotfile
+│   ├── p10k.zsh                    # Powerlevel10k prompt configuration
+│   ├── tmux.conf                   # Tmux & TPM configuration
+│   └── tmux-powerline/             # tmux-powerline config.sh & modern-dark theme
 ├── scripts/
-│   ├── 00-detect-os.sh         # Detects OS release, package manager, and architecture
-│   ├── 01-packages-debian.sh   # Apt repository setup and deb package installation
-│   ├── 01-packages-redhat.sh   # Dnf/Copr repository setup and rpm package installation
-│   ├── 02-omz-plugins.sh       # Non-interactive Oh My Zsh and plugin cloning
-│   ├── 03-tools-fallback.sh    # Standalone binary downloads for unprivileged environments
-│   ├── 04-fonts.sh             # Downloads and installs Iosevka Nerd Font
-│   ├── 05-deploy-dotfiles.sh   # Backs up and deploys dotfiles to $HOME
-│   └── 06-tmux-powerline.sh    # Bootstraps TPM, tmux-powerline, and modern-dark theme
+│   ├── lib.sh                      # Shared logging, CLI parsing, sudo/proxy, SHA256 & deploy helpers
+│   ├── 00-detect-os.sh             # Detects OS, family, package manager, arch & sudo context
+│   ├── 01-packages-debian.sh       # Apt repository setup (HTTPS) and deb package installation
+│   ├── 01-packages-redhat.sh       # Dnf/Yum/EPEL/Copr repository setup and rpm package installation
+│   ├── 01-packages-arch.sh         # Arch Linux pacman package installation
+│   ├── 01-packages-macos.sh        # macOS Homebrew formula installation
+│   ├── 02-omz-plugins.sh           # Pinned Oh My Zsh, Powerlevel10k & plugin cloning
+│   ├── 03-tools-fallback.sh        # Pinned, SHA256-verified standalone binary fallbacks & wtf install
+│   ├── 04-fonts.sh                 # Downloads and verifies Nerd Fonts (full profile)
+│   ├── 05-deploy-dotfiles.sh       # Idempotently deploys dotfiles to $HOME with *.bak.<timestamp>
+│   └── 06-tmux-powerline.sh        # Bootstraps pinned TPM, tmux-powerline & modern-dark theme
 ├── tests/
-│   └── verify.sh               # Complete 42-point system verification suite
-├── cli-environment.tar.gz      # Pre-packaged self-contained archive for remote scp
-├── README.md                   # This master documentation
-├── shortcuts.md                # Comprehensive keyboard shortcuts & command guide
-├── packages-and-implementation.md # Technical implementation details & inventory
-├── tmux-powerline.md           # Dedicated tmux-powerline administration guide
-└── cliamp.md                   # Dedicated retro terminal audio player guide
+│   ├── verify.sh                   # Profile-aware end-to-end verification suite
+│   └── test-unit.sh                # Unit & contract test suite (--dry-run, idempotency, wtf, arch)
+├── .shellcheckrc                   # ShellCheck configuration
+├── .editorconfig                   # Formatting rules for shfmt & editors
+├── .github/workflows/ci.yml        # GitHub Actions lint, unit & multi-distro container E2E CI
+├── README.md                       # Master documentation
+├── shortcuts.md                    # Comprehensive keyboard shortcuts & command guide
+├── packages-and-implementation.md  # Multi-OS package inventory & implementation details
+├── tmux-powerline.md               # Dedicated tmux-powerline administration guide
+└── cliamp.md                       # Dedicated retro terminal audio player guide
 ```
 
 ---
 
 ## 🔍 Health & Verification Suite
 
-The repository includes an automated verification check ([`tests/verify.sh`](tests/verify.sh)) that validates the complete system:
+The repository includes an automated, profile-aware verification suite ([`tests/verify.sh`](tests/verify.sh)) plus a unit/contract test suite ([`tests/test-unit.sh`](tests/test-unit.sh)):
 
 ```bash
+# Verify active installed profile (or pass --profile minimal|server|full explicitly)
 ./tests/verify.sh
+./tests/verify.sh --profile full
+
+# Run offline unit & contract tests
+bash tests/test-unit.sh
 ```
 
-**What it verifies:**
-1. **Core Binaries**: Confirms `zsh`, `tmux`, `bc`, `eza`, `bat`, `fd`, `fzf`, `zoxide`, `btop`, `htop`, `killall`, `glow`, `wtf`, `tldr`, `lazygit`, `fastfetch`, and `cliamp` are executable.
-2. **Frameworks & Themes**: Validates Oh My Zsh, Powerlevel10k, and custom plugin directories.
-3. **Dotfiles**: Confirms deployment of `.zshrc`, `.p10k.zsh`, `.tmux.conf`, `config.sh`, and `modern-dark.sh`.
-4. **Tmux & TPM**: Checks TPM root, tmux-powerline plugin, and entrypoints.
-5. **Status Bar Rendering**: Tests that left and right Powerline segments render without error and validates tmux server wiring.
-6. **Syntax & Ergonomics**: Confirms 0 syntax errors in `.zshrc` and `.tmux.conf`, verifies native `cat` is preserved, verifies `htop` is independent of `btop`, and checks `siktir` and `wtf` integrations.
+**What `tests/verify.sh` verifies:**
+1. **Profile-Aware Core Binaries**:
+   - Always (`minimal`, `server`, `full`): `zsh`, `tmux`, `bc`, `fzf`, `wtf`, and at least one process terminator (`killall` or `pkill`).
+   - `server` & `full`: adds `eza`, `bat` (or `batcat`), `fd` (or `fdfind`), `zoxide`, `btop`, `htop`, `glow`, `tldr` (or `tealdeer`), `lazygit`, and `fastfetch`.
+   - `full`: adds `cliamp` and Nerd Font verification (`fc-list` match or font files in `~/.local/share/fonts/NerdFonts` / `~/Library/Fonts/NerdFonts`).
+2. **`wtf` Utility Check**: Verifies `wtf` is on `PATH`, passes `bash -n`, and exits `0` under `WTF_OFFLINE=1 wtf`.
+3. **Frameworks & Themes**: Validates Oh My Zsh, Powerlevel10k, and custom plugin directories.
+4. **Dotfiles**: Confirms deployment of `.zshrc`, `.p10k.zsh`, `.tmux.conf`, `config.sh`, and `modern-dark.sh`.
+5. **Tmux & TPM**: Checks TPM root, `tmux-powerline` plugin, entrypoints, status line rendering, and live tmux server wiring.
+6. **Syntax & Ergonomics**: Confirms `zsh -n ~/.zshrc` and tmux config validation pass, native `cat` is preserved, `htop` is independent of `btop`, and `siktir` aliases `killall` or `pkill` when either binary is present.
 
 ---
 
@@ -199,6 +250,6 @@ The repository includes an automated verification check ([`tests/verify.sh`](tes
 
 For specialized documentation on specific subsystems, refer to:
 * **[shortcuts.md](shortcuts.md)**: Full keyboard shortcut reference, keymaps, and practical examples.
-* **[packages-and-implementation.md](packages-and-implementation.md)**: In-depth package specifications, terminal color configurations (Kitty & Ptyxis), and system architecture.
+* **[packages-and-implementation.md](packages-and-implementation.md)**: Multi-OS package inventory, shell details, optional external terminal color configurations (Kitty & Ptyxis), and maintenance commands.
 * **[tmux-powerline.md](tmux-powerline.md)**: Detailed tmux-powerline administration, theme layout, diagnostic tool (`doctor.sh`), and segment customization.
 * **[cliamp.md](cliamp.md)**: Winamp 2.x retro audio player usage, equalizer configuration, and streaming provider setup.

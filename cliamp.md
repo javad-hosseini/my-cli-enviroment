@@ -1,18 +1,18 @@
 # 📻 cliamp: Retro Terminal Music Player Guide
 
-> **Winamp 2.x aesthetic meets modern Wayland & Linux command-line audio.**  
+> **Winamp 2.x aesthetic meets modern Wayland & Linux/macOS command-line audio.**  
 > `cliamp` is a fast, terminal-based music player and audio workstation written in Go (using Bubbletea and Lip Gloss) that pairs a retro aesthetic with rich audio visualization, a 10-band equalizer, streaming services, and headless IPC.
 
 ---
 
-## ⚡ 1. Overview & Architecture
+## ⚡ 1. Overview & Installation Scope
 
-* **Binary Location:** [`~/.local/bin/cliamp`](~.local/bin/cliamp)
-* **Configuration Directory:** [`~/.config/cliamp/`](~.config/cliamp/)
-* **Configuration File:** [`~/.config/cliamp/config.toml`](~.config/cliamp/config.toml)
-* **Desktop Launcher:** [`~/.local/share/applications/cliamp.desktop`](~.local/share/applications/cliamp.desktop)
-* **Icon:** [`~/.local/share/icons/hicolor/512x512/apps/cliamp.png`](~.local/share/icons/hicolor/512x512/apps/cliamp.png)
-* **Protocol Handler:** `cliamp://` (launches directly from browser/desktop links)
+* **Profile Availability:** Installed automatically only when running the **`full`** profile (`./install.sh --profile full`, where `INSTALL_CLIAMP=1` in [`manifests/profiles/full.env`](manifests/profiles/full.env)). Skipped on `minimal` and `server` profiles.
+* **Installer Behavior:** [`scripts/03-tools-fallback.sh`](scripts/03-tools-fallback.sh) downloads the pinned [`bjarneo/cliamp`](https://github.com/bjarneo/cliamp) raw release binary (`cliamp-${platform}`) for your OS and architecture (`x86_64` or `aarch64`), verifies its SHA256 checksum against the pinned SHA256 in [`manifests/pins.env`](manifests/pins.env), and installs it directly to **`~/.local/bin/cliamp`** without executing blind `curl | sh` scripts.
+* **Binary Location (Managed by Installer):** `~/.local/bin/cliamp`
+* **User- / App-Managed Paths (Not Created by Repo Installer):**
+  * Configuration directory & file: `~/.config/cliamp/` (`~/.config/cliamp/config.toml`)
+  * Optional desktop launcher, icon, and `cliamp://` protocol handler (e.g. `~/.local/share/applications/cliamp.desktop`, `~/.local/share/icons/hicolor/512x512/apps/cliamp.png`) remain user- or app-managed.
 
 ---
 

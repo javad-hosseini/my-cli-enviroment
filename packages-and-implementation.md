@@ -1,50 +1,52 @@
 # 🛠️ Modern CLI Stack, Packages & Implementation Guide
 
-This document provides a comprehensive technical reference for the packages, plugins, terminal configurations, and implementation details powering your modern command-line environment on **Fedora 44**.
+This document provides a technical reference for the packages, plugins, standalone fallbacks, and implementation details powering this multi-OS command-line environment across **Debian/Ubuntu** (`apt-get`), **RHEL/Fedora/AlmaLinux/Rocky/CentOS** (`dnf`/`yum`), **Arch Linux** (`pacman`), and **macOS** (`brew`) on `x86_64` and `aarch64` across the `minimal`, `server`, and `full` profiles.
 
 ---
 
 ## 🏗️ 1. Architecture Overview & Philosophy
 
-The upgraded environment bridges the configurations originally documented in your **AlmaLinux VM-123** setup with high-performance, next-generation tools:
+The installer combines native distribution packages with pinned, SHA256-verified standalone binary fallbacks so the exact same shell experience works uniformly across workstations, headless servers, and containers:
 
-1. **Information Visibility**: Nerd Font icons for all files and directories via `eza`, syntax highlighting for file contents via `bat`, and clear Git branch/status indicators in both your prompt and directory listings.
-2. **Instant Search & Navigation**: Direct frecency jumping with `zoxide`, fuzzy completion with `fzf-tab`, and rich syntax/tree previews inside `fzf`.
-3. **Low Latency & High Speed**: Built using modern compiled Rust and C tools (`eza`, `bat`, `btop`, `tealdeer`, `zoxide`, `fd`) with Powerlevel10k instant prompt caching.
-4. **Ergonomic Safety**: Real-time syntax validation (green vs. red command coloring), `sudo` toggle on double-escape, and automatic directory navigation (`AUTO_CD`).
+1. **Multi-OS & Multi-Arch Support**: Detects the OS family (`debian`, `redhat`, `arch`, `macos`), package manager (`apt-get`, `dnf`/`yum`, `pacman`, `brew`), and normalized architecture (`x86_64`, `aarch64`). Unsupported architectures fail explicitly during binary fallback rather than silently defaulting to `x86_64`.
+2. **Tiered Profiles (`minimal`, `server`, `full`)**: Defined in [`manifests/profiles/`](manifests/profiles/), allowing minimal shell-only deployments, headless server toolsets, or full workstation setups with Nerd Fonts and `cliamp`.
+3. **Information Visibility**: Nerd Font icons for files and directories via `eza`, syntax highlighting via `bat`, Git branch/status indicators in Powerlevel10k, and a `tmux-powerline` status bar.
+4. **Instant Search & Navigation**: Direct frecency jumping with `zoxide`, fuzzy completion with `fzf-tab`, and `bat`/`eza` previews inside `fzf`.
+5. **Reproducibility & Ergonomic Safety**: Upstream repositories and release binaries are pinned with SHA256 checksums in [`manifests/pins.env`](manifests/pins.env), `cat` remains untouched UNIX `cat`, `htop` and `btop` remain independent, and dotfiles are deployed idempotently with `cmp -s` before creating `*.bak.<timestamp>` backups.
 
 ---
 
 ## 📦 2. Complete Package & Component Inventory
 
-| Tool / Component | Source / Repository | Binary / Location | Purpose | Key Value |
+| Tool / Component | Profile(s) | Package / Source | Binary / Location | Purpose & Key Value |
 | :--- | :--- | :--- | :--- | :--- |
-| **`zsh`** | Fedora Official RPM | `/usr/bin/zsh` | Core Interactive Shell | Powerful completion engine, programmable prompts, and modular plugins. |
-| **Oh My Zsh** | Upstream GitHub | `~/.oh-my-zsh` | Zsh Framework | Manages themes, helper functions, and custom plugins cleanly. |
-| **`powerlevel10k`** | Upstream GitHub | `~/.oh-my-zsh/custom/themes/powerlevel10k` | Zsh Prompt Theme | Instant prompt compilation, git status, execution time, and status glyphs. |
-| **`eza`** | Fedora Updates RPM | `/usr/bin/eza` | Modern `ls` Replacement | Fast file listing with filetype icons, directory grouping, and Git status. |
-| **`bat`** | Fedora Updates RPM | `/usr/bin/bat` | Modern `cat` Replacement | Syntax highlighting for 200+ languages, line numbers, and Git diff markings. |
-| **`fzf`** | Fedora Official RPM | `/usr/bin/fzf` | Interactive Fuzzy Finder | Interactive filtering for command history, file paths, and directories. |
-| **`fd-find` (`fd`)** | Fedora Official RPM | `/usr/bin/fd` | Modern `find` Replacement | Multi-threaded file search that respects `.gitignore` and ignores hidden noise. |
-| **`zoxide`** | Fedora Official RPM | `/usr/bin/zoxide` | Smarter `cd` Command | Tracks visited directories by frequency and recency ("frecency"). |
-| **`btop`** | Fedora Updates RPM | `/usr/bin/btop` | System Resource Monitor | Real-time graphs for CPU, RAM, GPU, disks, network, and processes with mouse support. |
-| **`tealdeer` (`tldr`)** | Fedora Updates RPM | `/usr/bin/tldr` | Practical Command Manual | Blazing-fast Rust client providing instant, practical command examples. |
-| **`lazygit`** | Copr (`atim/lazygit`) | `/usr/bin/lazygit` | Terminal Git Dashboard | Interactive keyboard-driven Git staging, diffing, branching, and pushing. |
-| **`fastfetch`** | Fedora Official RPM | `/usr/bin/fastfetch` | System Hardware & OS Info | Neofetch successor providing fast system and hardware information. |
-| **`Iosevka Nerd Font`** | Local Fonts Directory | `~/.local/share/fonts/IosevkaNerdFont` | Terminal Typography | Full Unicode glyphs for folder icons, file types, and prompt symbols. |
-| **`kitty`** | Fedora Official RPM | `/usr/bin/kitty` | GPU-Accelerated Terminal | High-performance terminal with OpenGL rendering, true color, and font ligatures. |
-| **`cliamp`** | Upstream GitHub Release | `~/.local/bin/cliamp` | Retro Terminal Audio Player | Winamp 2.x inspired player with audio visualizers, 10-band EQ, and streaming support. |
-| **`glow`** | Distro Official / Charm | `/usr/bin/glow` | Terminal Markdown Reader | Renders Markdown files cleanly directly in terminal with full styling and pager support. |
-| **`htop`** | Distro Official Package | `/usr/bin/htop` | Interactive Process Viewer | Classic terminal process monitor (runs as standalone htop, independent of btop). |
-| **`tmux`** | Distro Official Package | `/usr/bin/tmux` | Terminal Multiplexer | Persistent multi-pane, multi-window workspace sessions with 256-color fidelity. |
-| **TPM** | Upstream GitHub | `~/.tmux/plugins/tpm` | Tmux Plugin Manager | Automated plugin installation, updates, and lifecycle management. |
-| **`tmux-powerline`**| Upstream GitHub | `~/.tmux/plugins/tmux-powerline` | Powerline Status Engine | Segment-based Bash status bar configured with developer dark theme (`modern-dark`). |
+| **`zsh`** | `minimal+` | `apt` / `dnf` / `pacman` / `brew` | `zsh` | Core interactive shell with completion engine and programmable prompts. |
+| **Oh My Zsh** | `minimal+` | Pinned Git Clone (`manifests/pins.env`) | `~/.oh-my-zsh` | Framework managing themes, helper functions, and plugins. |
+| **`powerlevel10k`** | `minimal+` | Pinned Git Clone (`manifests/pins.env`) | `~/.oh-my-zsh/custom/themes/powerlevel10k` | Instant prompt compilation, git status, execution time, and status glyphs. |
+| **`tmux`** | `minimal+` | `apt` / `dnf` / `pacman` / `brew` | `tmux` | Persistent multi-pane, multi-window terminal multiplexer. |
+| **TPM** | `minimal+` | Pinned Git Clone (`manifests/pins.env`) | `~/.tmux/plugins/tpm` | Tmux Plugin Manager for plugin installation and lifecycle. |
+| **`tmux-powerline`** | `minimal+` | Pinned Git Clone (`manifests/pins.env`) | `~/.tmux/plugins/tmux-powerline` | Segment-based Bash status bar configured with `modern-dark` theme. |
+| **`fzf`** | `minimal+` | `apt` / `dnf` / `pacman` / `brew` | `fzf` | Interactive fuzzy filter for history, files, and directories. |
+| **`psmisc` (`killall`)** | `minimal+` | `apt` / `dnf` / `pacman` *(Linux)* | `killall` / `pkill` | Process termination utility backing the `siktir` alias. |
+| **`wtf`** | `minimal+` | Repo Script (`bin/wtf`) | `~/.local/bin/wtf` *(and `/usr/local/bin/wtf` when writable/`sudo`)* | Instant server context summary (IPs, user, host, OS, uptime, directory). |
+| **`eza`** | `server+` | Gierens HTTPS Apt / Dnf / Pacman / Brew / Fallback | `eza` (`~/.local/bin/eza` fallback) | Modern `ls` replacement with icons, grouping, and Git status. |
+| **`bat`** | `server+` | `apt` (`bat` + `~/.local/bin/bat` -> `batcat`) / `dnf` / `pacman` / `brew` / Fallback | `bat` / `batcat` | Syntax-highlighted file viewer for 200+ languages (native `cat` preserved). |
+| **`fd`** | `server+` | `apt` (`fd-find` + `~/.local/bin/fd` -> `fdfind`) / `dnf` (`fd-find`) / `pacman` / `brew` / Fallback | `fd` / `fdfind` | Multi-threaded file search honoring `.gitignore`. |
+| **`zoxide`** | `server+` | `apt` / `dnf` / `pacman` / `brew` / Fallback | `zoxide` (`~/.local/bin/zoxide` fallback) | Frecency-based directory jumper (`z` / `zi`). |
+| **`btop`** | `server+` | `apt` / `dnf` / `pacman` / `brew` | `btop` | Resource monitor with CPU, RAM, disk, network, and mouse support. |
+| **`htop`** | `server+` | `apt` / `dnf` / `pacman` / `brew` | `htop` | Classic interactive process viewer (independent from `btop`). |
+| **`tealdeer` (`tldr`)** | `server+` | `apt` / `dnf` / `pacman` / `brew` / Fallback | `tldr` (`~/.local/bin/tldr` fallback) | Fast Rust client providing practical command examples. |
+| **`lazygit`** | `server+` | `apt` / Fedora Copr (`atim/lazygit`) / `pacman` / `brew` / Fallback | `lazygit` (`~/.local/bin/lazygit` fallback) | Keyboard-driven terminal Git TUI. |
+| **`glow`** | `server+` | Charm Apt / `dnf` / `pacman` / `brew` / Fallback | `glow` (`~/.local/bin/glow` fallback) | Terminal Markdown reader with styling and pager support. |
+| **`fastfetch`** | `server+` | `apt` / `dnf` / `pacman` / `brew` / Fallback | `fastfetch` (`~/.local/bin/fastfetch` fallback) | Fast system hardware and OS summary tool. |
+| **`cliamp`** | `full` | Verified GitHub Release (`bjarneo/cliamp`) | `~/.local/bin/cliamp` | Retro Winamp 2.x audio player with visualizers, 10-band EQ, and streaming support. |
+| **Nerd Fonts (`Iosevka` / `MesloLGS NF`)** | `full` | Pinned GitHub Release (`manifests/pins.env`) | `~/.local/share/fonts/NerdFonts` *(Linux)*<br>`~/Library/Fonts/NerdFonts` *(macOS)* | Unicode developer typography for Powerline glyphs and file/folder icons. |
 
 ---
 
 ## 🔌 3. Oh My Zsh Plugins & Custom Extensions
 
-Your active plugins are configured in [`~/.zshrc`](~.zshrc#L18-L24):
+Active plugins are configured in [`dotfiles/zshrc`](dotfiles/zshrc) (deployed to `~/.zshrc`):
 
 ```zsh
 plugins=(
@@ -62,23 +64,25 @@ plugins=(
    - Out-of-the-box aliases: `gst` (`git status`), `ga` (`git add`), `gcmsg` (`git commit -m`), `gp` (`git push`), `gl` (`git pull`), `gco` (`git checkout`).
 2. **`sudo`** (Built-in Oh My Zsh):
    - Double-tapping **`Esc`** (`Esc` + `Esc`) inserts `sudo` at the beginning of your current command line or prefixes your last run command if the line is empty.
-3. **`fzf-tab`** (Custom Plugin: [`~/.oh-my-zsh/custom/plugins/fzf-tab`](~.oh-my-zsh/custom/plugins/fzf-tab)):
+3. **`fzf-tab`** (Pinned Custom Plugin: `~/.oh-my-zsh/custom/plugins/fzf-tab`):
    - Intercepts default Zsh completion menus (`Tab`) and displays a searchable `fzf` floating menu.
    - Automatically renders directory previews with `eza` when completing `cd` or `z`.
-4. **`zsh-autosuggestions`** (Custom Plugin: [`~/.oh-my-zsh/custom/plugins/zsh-autosuggestions`](~.oh-my-zsh/custom/plugins/zsh-autosuggestions)):
+4. **`zsh-autosuggestions`** (Pinned Custom Plugin: `~/.oh-my-zsh/custom/plugins/zsh-autosuggestions`):
    - Suggests commands based on your shell history in faint grey inline ghost text as you type.
    - Accepted with **`→` (Right Arrow)** or word-by-word with **`Alt + →`**.
-5. **`zsh-syntax-highlighting`** (Custom Plugin: [`~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting`](~.oh-my-zsh/custom/plugins/zsh-syntax-highlighting)):
+5. **`zsh-syntax-highlighting`** (Pinned Custom Plugin: `~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting`):
    - Must be loaded last. Checks command validity live in your prompt: **green** for existing executables/aliases, **red** for syntax errors or nonexistent binaries.
 
 ---
 
 ## ⚙️ 4. Configuration Files & Implementation Details
 
-### A. Terminal Font & Theming: Kitty & Ptyxis
+### A. Optional External Terminal Emulators: Kitty & Ptyxis
 
-#### Kitty ([`~/.config/kitty/kitty.conf`](~.config/kitty/kitty.conf) & [`colors.conf`](~.config/kitty/colors.conf))
-Ensures Kitty binds specifically to your installed `Iosevka Nerd Font` for seamless icon rendering and includes the **Catppuccin Mocha** palette:
+> **Note:** Kitty and Ptyxis configurations shown below are **optional external terminal emulator setups** for desktop workstations and are **not** deployed by this repository's installer (`install.sh` / `05-deploy-dotfiles.sh`).
+
+#### Kitty (`~/.config/kitty/kitty.conf` & `~/.config/kitty/colors.conf`)
+Binds Kitty to the installed `Iosevka Nerd Font` for icon rendering alongside a dark palette (such as Catppuccin Mocha):
 ```conf
 # Include Theme Colors (Catppuccin Mocha)
 include colors.conf
@@ -101,16 +105,10 @@ cursor_shape beam
 cursor_blink_interval -1
 ```
 
-Pre-configured Kitty themes are stored in [`~/.config/kitty/themes/`](~.config/kitty/themes/):
-- `catppuccin-mocha.conf`
-- `rose-pine.conf`
-- `tokyonight.conf`
+Optional theme files can be kept in `~/.config/kitty/themes/` (e.g. `catppuccin-mocha.conf`, `rose-pine.conf`, `tokyonight.conf`).
 
-#### Ptyxis Palettes ([`~/.local/share/org.gnome.Ptyxis/palettes/`](~.local/share/org.gnome.Ptyxis/palettes/))
-Custom themes are defined with `Primary=true` so they integrate directly into the Appearance preferences selector cards:
-- **Catppuccin Mocha** ([`catppuccin-mocha.palette`](~.local/share/org.gnome.Ptyxis/palettes/catppuccin-mocha.palette)): Active default palette.
-- **Rosé Pine** ([`rose-pine.palette`](~.local/share/org.gnome.Ptyxis/palettes/rose-pine.palette)): Minimalist aesthetic with muted pastel accents.
-- **Tokyo Night** ([`tokyonight.palette`](~.local/share/org.gnome.Ptyxis/palettes/tokyonight.palette)): Clean neon-on-dark theme.
+#### Ptyxis Palettes (`~/.local/share/org.gnome.Ptyxis/palettes/`)
+Custom Ptyxis themes can be defined with `Primary=true` so they appear in the Appearance preferences selector (e.g. `catppuccin-mocha.palette`, `rose-pine.palette`, `tokyonight.palette`):
 
 ```ini
 [Palette]
@@ -119,13 +117,13 @@ Primary=true
 Foreground=#e0def4
 Background=#191724
 Cursor=#e0def4
-...
 ```
 
 ---
 
-### B. Shell Environment: [`~/.zshrc`](~.zshrc)
-The core configuration file contains:
+### B. Shell Environment (`~/.zshrc`) & Custom Utilities (`wtf`, `siktir`)
+
+The deployed `~/.zshrc` (from [`dotfiles/zshrc`](dotfiles/zshrc)) contains:
 
 1. **Instant Prompt Bootstrap**:
    ```zsh
@@ -138,10 +136,10 @@ The core configuration file contains:
    - `SHARE_HISTORY`: Live sharing of history across concurrent terminal tabs.
    - `HIST_IGNORE_ALL_DUPS`: Deduplicates history to prevent clutter.
    - `AUTO_CD`: Allows moving into directories by typing their path directly.
-3. **FZF Rich Previews**:
-   - Configures `fd` as the backend search utility.
-   - Configures `FZF_CTRL_T_OPTS` to preview files using `bat` (with syntax highlighting and line numbers) and directories using `eza` (with trees and icons).
-   - Configures `FZF_ALT_C_OPTS` to show directory trees with `eza`.
+3. **Binary Harmonization & FZF Rich Previews**:
+   - Debian/Ubuntu binary names (`batcat` -> `bat`, `fdfind` -> `fd`) are harmonized via symlinks in `~/.local/bin` and fallback shell aliases.
+   - Configures `fd` / `fdfind` as the backend search utility for `fzf`.
+   - Configures `FZF_CTRL_T_OPTS` to preview files using `bat`/`batcat` and directories using `eza`, and `FZF_ALT_C_OPTS` to show directory trees with `eza`.
 4. **Aliased Tool Stack**:
    - `ls`: `eza --icons --group-directories-first`
    - `l`: `eza -lh --icons --group-directories-first`
@@ -150,19 +148,25 @@ The core configuration file contains:
    - `lt`: `eza --tree --level=2 --icons`
    - `ltree`: `eza --tree --level=3 --icons`
    - `cat`: native standard system `cat` (preserved without alias)
-   - `bat` / `b`: `bat` (syntax highlighted viewer)
-   - `htop`: standalone `htop` (not aliased to btop)
-   - `btop`: modern resource monitor (independent from htop)
+   - `bat` / `b`: `bat` (or `batcat` on Debian/Ubuntu)
+   - `htop`: standalone `htop` (not aliased to `btop`)
+   - `btop`: modern resource monitor (independent from `htop`)
    - `lg`: `lazygit`
    - `sik`: `clear` (fast terminal screen clear; native `clear` remains active)
+5. **`siktir` Process Terminator Alias**:
+   - Defined in `~/.zshrc` using `killall` when available, falling back to `pkill` if `killall` is absent (with corresponding Zsh completion `compdef _killall siktir` / `compdef _pkill siktir`). If neither `killall` nor `pkill` is installed on the host, no alias is defined.
+6. **`wtf` Server Context Utility (`bin/wtf`)**:
+   - Installed from [`bin/wtf`](bin/wtf) into `~/.local/bin/wtf` (and `/usr/local/bin/wtf` when writable or `sudo` is available).
+   - Prints internal IP (`hostname -I`, `ip route`, or `ipconfig`), working directory, date/time, user/UID, FQDN hostname, public IP (HTTPS check via `checkip.amazonaws.com` / `api.ipify.org`, skipped when `WTF_OFFLINE=1`), OS name (`/etc/os-release` or `sw_vers` on macOS), and uptime.
 
 ---
 
-### C. Prompt Theme: [`~/.p10k.zsh`](~.p10k.zsh)
-Powerlevel10k configuration defines prompt segments:
+### C. Prompt Theme (`~/.p10k.zsh`)
+
+Powerlevel10k configuration ([`dotfiles/p10k.zsh`](dotfiles/p10k.zsh)) defines prompt segments:
 - **Left prompt**: OS logo, current working directory, Git status (branch, dirty state, ahead/behind counters).
 - **Right prompt**: Command exit status (colored return codes), execution time for slow commands, background job indicators.
-- **Customization command**: You can change the theme layout, colors, or icons at any time using:
+- **Customization command**: Reconfigure prompt layout, colors, or icons at any time with:
   ```bash
   p10k configure
   ```
@@ -172,30 +176,51 @@ Powerlevel10k configuration defines prompt segments:
 ## 🛠️ 5. Maintenance, Updates & Troubleshooting
 
 ### Updating Installed Tools
+
+Update native packages with your OS package manager:
+
 ```bash
-# Update native packages (eza, bat, btop, tealdeer, fzf, fd, lazygit)
+# Debian / Ubuntu
+sudo apt-get update && sudo apt-get upgrade -y
+
+# Fedora / RHEL / AlmaLinux / Rocky Linux / CentOS
 sudo dnf upgrade -y
 
+# Arch Linux
+sudo pacman -Syu
+
+# macOS (Homebrew)
+brew update && brew upgrade
+```
+
+Update user-space frameworks, caches, and standalone tools:
+
+```bash
 # Update Oh My Zsh core
 omz update
 
 # Update tealdeer tldr cache
 tldr --update
 
-# Update git-cloned plugins and themes
+# Update git-cloned plugins and themes (or check out newer pins)
 git -C ~/.oh-my-zsh/custom/themes/powerlevel10k pull
 git -C ~/.oh-my-zsh/custom/plugins/fzf-tab pull
 git -C ~/.oh-my-zsh/custom/plugins/zsh-autosuggestions pull
 git -C ~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting pull
 
-# Update cliamp to latest release
+# Update cliamp (if installed via full profile)
 cliamp upgrade
 ```
 
 ### Backups & Rollback
-A clean backup of your previous configuration is stored at:
-- [`~/.zshrc.bak`](~.zshrc.bak)
-- To revert instantly:
-  ```bash
-  cp ~/.zshrc.bak ~/.zshrc && source ~/.zshrc
-  ```
+
+When `scripts/05-deploy-dotfiles.sh` or `scripts/06-tmux-powerline.sh` deploys a file (`~/.zshrc`, `~/.p10k.zsh`, `~/.tmux.conf`, `~/.config/tmux-powerline/config.sh`, or `~/.config/tmux-powerline/themes/modern-dark.sh`), it compares the source and destination with `cmp -s`:
+- If the destination file is **identical**, it is left untouched and **no** backup is created.
+- If the destination file **differs**, a timestamped backup is created using the `*.bak.<timestamp>` convention (for example, `~/.zshrc.bak.20261225_120000`).
+
+To revert a modified configuration manually from a timestamped backup:
+
+```bash
+ls -la ~/.zshrc.bak.*
+cp ~/.zshrc.bak.<timestamp> ~/.zshrc && source ~/.zshrc
+```

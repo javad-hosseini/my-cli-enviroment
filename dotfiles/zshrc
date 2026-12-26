@@ -26,7 +26,7 @@ plugins=(
   zsh-syntax-highlighting
 )
 
-source $ZSH/oh-my-zsh.sh
+[ -f "$ZSH/oh-my-zsh.sh" ] && source "$ZSH/oh-my-zsh.sh"
 
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
@@ -151,35 +151,11 @@ command -v lazygit >/dev/null 2>&1 && alias lg='lazygit'
 alias sik='clear'
 if command -v killall >/dev/null 2>&1; then
   alias siktir='killall'
-  compdef _killall siktir 2>/dev/null
+  whence -w compdef >/dev/null 2>&1 && compdef _killall siktir 2>/dev/null
 elif command -v pkill >/dev/null 2>&1; then
   alias siktir='pkill'
-  compdef _pkill siktir 2>/dev/null
-else
-  alias siktir='killall'
-  compdef _killall siktir 2>/dev/null
+  whence -w compdef >/dev/null 2>&1 && compdef _pkill siktir 2>/dev/null
 fi
-
-# Server Context Information Command
-wtf() {
-    # Color and style definitions
-    local BOLD_YELLOW="\033[1;33m"
-    local BOLD_CYAN="\033[1;36m"
-    local BOLD_WHITE="\033[1;37m"
-    local RESET="\033[0m"
-
-    echo -e "\n${BOLD_WHITE}=== Server Context ===${RESET}"
-    echo -e "${BOLD_YELLOW}Internal IP: $(hostname -I 2>/dev/null | awk '{print $1}' || echo 'N/A')${RESET}"
-    echo -e "${BOLD_CYAN}Directory:   $(pwd)${RESET}"
-    echo -e "Date:        $(date '+%Y-%m-%d')"
-    echo -e "Time:        $(date '+%H:%M:%S (%Z)')"
-    echo -e "User:        $(whoami) (UID: $EUID)"
-    echo -e "Hostname:    $(hostname -f 2>/dev/null || hostname)"
-    echo -e "Public IP:   $(curl -s --connect-timeout 2 ifconfig.me 2>/dev/null || echo 'N/A')"
-    echo -e "OS:          $(grep -oP '(?<=PRETTY_NAME=).+' /etc/os-release 2>/dev/null | tr -d '\"' || uname -sr)"
-    echo -e "Uptime:      $(uptime -p 2>/dev/null || uptime | awk -F'( |,|:)+' '{print $6,\"hrs,\",$7,\"min\"}')"
-    echo -e "${BOLD_WHITE}======================${RESET}"
-}
 
 # Quick configuration & reload
 alias zshconfig="${EDITOR:-nano} ~/.zshrc"

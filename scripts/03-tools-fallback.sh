@@ -1,159 +1,448 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # 03-tools-fallback.sh - Standalone Binary Fallback for Missing Tools
-# Supports both x86_64 (amd64) and aarch64 (arm64) architectures.
+# Supports Linux and macOS on x86_64 and aarch64 with SHA256 verification.
 # ==============================================================================
 
-set -e
+set -euo pipefail
 
-BIN_DIR="$HOME/.local/bin"
-mkdir -p "$BIN_DIR"
-ARCH="$(uname -m)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib.sh
+. "$SCRIPT_DIR/lib.sh"
 
-# Normalize architecture strings for various tools
-case "$ARCH" in
-    aarch64|arm64)
-        TLDR_ARCH="aarch64"
-        EZA_ARCH="aarch64"
-        BAT_ARCH="aarch64"
-        FD_ARCH="aarch64"
-        LG_ARCH="arm64"
-        GLOW_ARCH="arm64"
-        ;;
+usage() {
+    printf 'Usage: %s [--profile <minimal|server|full>] [--dry-run] [-h|--help]\n' "${0##*/}"
+}
+
+parse_common_args "$@"
+load_pins_manifest
+load_profile_manifest "$CLI_PROFILE"
+# shellcheck source=00-detect-os.sh
+. "$SCRIPT_DIR/00-detect-os.sh"
+
+if [ "${ARCH_SUPPORTED:-false}" != "true" ]; then
+    die "Unsupported architecture '$ARCH' for standalone binary fallback (supported: x86_64, aarch64)."
+fi
+
+case "$OS_KERNEL" in
+    Linux | Darwin) ;;
     *)
-        TLDR_ARCH="x86_64"
-        EZA_ARCH="x86_64"
-        BAT_ARCH="x86_64"
-        FD_ARCH="x86_64"
-        LG_ARCH="x86_64"
-        GLOW_ARCH="x86_64"
+        die "Unsupported OS kernel '$OS_KERNEL' for standalone binary fallback (supported: Linux, Darwin)."
         ;;
 esac
 
-# 1. Zoxide
-if ! command -v zoxide >/dev/null 2>&1; then
-    echo "[+] Installing zoxide standalone..."
-    curl -sSfL https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh | sh || true
-fi
+BIN_DIR="$HOME/.local/bin"
+ensure_dir "$BIN_DIR"
 
-# 2. Lazygit
-if ! command -v lazygit >/dev/null 2>&1; then
-    echo "[+] Installing lazygit standalone..."
-    LAZYGIT_VERSION=$(curl -s "https://api.github.com/repos/jesseduffield/lazygit/releases/latest" | grep -Po '"tag_name": "v\K[^"]*' 2>/dev/null || true)
-    if [ -z "$LAZYGIT_VERSION" ]; then
-        LAZYGIT_VERSION="0.66.2"
-    fi
-    TMP_DIR=$(mktemp -d)
-    if curl -fsSLo "$TMP_DIR/lazygit.tar.gz" "https://github.com/jesseduffield/lazygit/releases/download/v${LAZYGIT_VERSION}/lazygit_${LAZYGIT_VERSION}_linux_${LG_ARCH}.tar.gz" 2>/dev/null; then
-        tar -xzf "$TMP_DIR/lazygit.tar.gz" -C "$TMP_DIR" lazygit 2>/dev/null && install -m 755 "$TMP_DIR/lazygit" "$BIN_DIR/lazygit" || true
-        if [ -w /usr/local/bin ] || [ "$(id -u)" -eq 0 ]; then
-            install -m 755 "$TMP_DIR/lazygit" /usr/local/bin/lazygit 2>/dev/null || true
-        elif command -v sudo >/dev/null 2>&1; then
-            sudo install -m 755 "$TMP_DIR/lazygit" /usr/local/bin/lazygit 2>/dev/null || true
+install_usr_local_bin() {
+    local src_bin="$1"
+    local bin_name="$2"
+    if [ -w /usr/local/bin ] || [ "$(id -u)" -eq 0 ] || [ -n "${SUDO:-}" ]; then
+        if is_dry_run; then
+            log_dry "Would install $bin_name -> /usr/local/bin/$bin_name"
+        elif [ -w /usr/local/bin ] || [ "$(id -u)" -eq 0 ]; then
+            install -m 755 "$src_bin" "/usr/local/bin/$bin_name" 2>/dev/null || true
+        else
+            run_sudo install -m 755 "$src_bin" "/usr/local/bin/$bin_name" 2>/dev/null || true
         fi
     fi
-    rm -rf "$TMP_DIR"
-fi
+}
 
-# 3. Tealdeer (tldr)
-if ! command -v tldr >/dev/null 2>&1 && ! command -v tealdeer >/dev/null 2>&1; then
-    echo "[+] Installing tealdeer (tldr) standalone..."
-    curl -fsSLo "$BIN_DIR/tldr" "https://github.com/tealdeer-rs/tealdeer/releases/latest/download/tealdeer-linux-${TLDR_ARCH}-musl" 2>/dev/null || \
-    curl -fsSLo "$BIN_DIR/tldr" "https://github.com/dbrgn/tealdeer/releases/latest/download/tealdeer-linux-x86_64-musl" 2>/dev/null || true
-    chmod +x "$BIN_DIR/tldr" 2>/dev/null || true
-fi
+install_from_tarball() {
+    local tool_name="$1"
+    local url="$2"
+    local expected_sha="$3"
+    local archive_name="$4"
+    local bin_search_name="$5"
+    local install_name="$6"
+    local also_usr_local="${7:-0}"
 
-# Initialize tldr cache if installed
-if command -v tldr >/dev/null 2>&1; then
-    tldr --update >/dev/null 2>&1 || true
-fi
-
-# 4. Eza (if missing)
-if ! command -v eza >/dev/null 2>&1; then
-    echo "[+] Installing eza standalone..."
-    TMP_DIR=$(mktemp -d)
-    if curl -fsSLo "$TMP_DIR/eza.tar.gz" "https://github.com/eza-community/eza/releases/latest/download/eza_${EZA_ARCH}-unknown-linux-gnu.tar.gz" 2>/dev/null; then
-        tar -xzf "$TMP_DIR/eza.tar.gz" -C "$TMP_DIR" eza 2>/dev/null && install -m 755 "$TMP_DIR/eza" "$BIN_DIR/eza" || true
+    if is_dry_run; then
+        log_dry "Would download $url, verify SHA256 ($expected_sha), and install $install_name -> $BIN_DIR/$install_name"
+        if [ "$also_usr_local" -eq 1 ]; then
+            install_usr_local_bin "$BIN_DIR/$install_name" "$install_name"
+        fi
+        return 0
     fi
-    rm -rf "$TMP_DIR"
-fi
 
-# 5. Bat (if missing from repos)
-if ! command -v bat >/dev/null 2>&1 && ! command -v batcat >/dev/null 2>&1; then
-    echo "[+] Installing bat standalone..."
-    BAT_VERSION=$(curl -s "https://api.github.com/repos/sharkdp/bat/releases/latest" | grep -Po '"tag_name": "v\K[^"]*' 2>/dev/null || echo "0.26.1")
-    [ -z "$BAT_VERSION" ] && BAT_VERSION="0.26.1"
-    TMP_DIR=$(mktemp -d)
-    if curl -fsSLo "$TMP_DIR/bat.tar.gz" "https://github.com/sharkdp/bat/releases/download/v${BAT_VERSION}/bat-v${BAT_VERSION}-${BAT_ARCH}-unknown-linux-musl.tar.gz" 2>/dev/null; then
-        tar -xzf "$TMP_DIR/bat.tar.gz" -C "$TMP_DIR" 2>/dev/null
-        find "$TMP_DIR" -type f -name "bat" -exec install -m 755 {} "$BIN_DIR/bat" \; 2>/dev/null || true
+    local tmp_dir
+    tmp_dir="$(mktemp -d)"
+    local archive_path="$tmp_dir/$archive_name"
+
+    if ! download_file "$url" "$archive_path"; then
+        rm -rf "$tmp_dir"
+        die "Failed to download $tool_name from $url"
     fi
-    rm -rf "$TMP_DIR"
-fi
 
-# 6. Fd (if missing from repos)
-if ! command -v fd >/dev/null 2>&1 && ! command -v fdfind >/dev/null 2>&1; then
-    echo "[+] Installing fd standalone..."
-    FD_VERSION=$(curl -s "https://api.github.com/repos/sharkdp/fd/releases/latest" | grep -Po '"tag_name": "v\K[^"]*' 2>/dev/null || echo "10.5.2")
-    [ -z "$FD_VERSION" ] && FD_VERSION="10.5.2"
-    TMP_DIR=$(mktemp -d)
-    if curl -fsSLo "$TMP_DIR/fd.tar.gz" "https://github.com/sharkdp/fd/releases/download/v${FD_VERSION}/fd-v${FD_VERSION}-${FD_ARCH}-unknown-linux-musl.tar.gz" 2>/dev/null; then
-        tar -xzf "$TMP_DIR/fd.tar.gz" -C "$TMP_DIR" 2>/dev/null
-        find "$TMP_DIR" -type f -name "fd" -exec install -m 755 {} "$BIN_DIR/fd" \; 2>/dev/null || true
+    if ! verify_sha256 "$archive_path" "$expected_sha"; then
+        rm -rf "$tmp_dir"
+        die "SHA256 verification failed for $tool_name ($archive_name)"
     fi
-    rm -rf "$TMP_DIR"
-fi
 
-# 7. cliamp (retro audio player)
-if ! command -v cliamp >/dev/null 2>&1; then
-    echo "[+] Installing cliamp standalone..."
-    curl -fsSL https://cliamp.stream/install.sh 2>/dev/null | sh || true
-fi
-
-# 8. Glow (terminal markdown reader)
-if ! command -v glow >/dev/null 2>&1; then
-    echo "[+] Installing glow standalone..."
-    GLOW_VERSION=$(curl -s "https://api.github.com/repos/charmbracelet/glow/releases/latest" | grep -Po '"tag_name": "v\K[^"]*' 2>/dev/null || echo "3.0.0")
-    [ -z "$GLOW_VERSION" ] && GLOW_VERSION="3.0.0"
-    TMP_DIR=$(mktemp -d)
-    if curl -fsSLo "$TMP_DIR/glow.tar.gz" "https://github.com/charmbracelet/glow/releases/download/v${GLOW_VERSION}/glow_${GLOW_VERSION}_Linux_${GLOW_ARCH}.tar.gz" 2>/dev/null; then
-        tar -xzf "$TMP_DIR/glow.tar.gz" -C "$TMP_DIR" 2>/dev/null
-        find "$TMP_DIR" -type f -name "glow" -exec install -m 755 {} "$BIN_DIR/glow" \; 2>/dev/null || true
+    if ! tar -xzf "$archive_path" -C "$tmp_dir"; then
+        rm -rf "$tmp_dir"
+        die "Failed to extract $tool_name archive ($archive_name)"
     fi
-    rm -rf "$TMP_DIR"
-fi
 
-# 9. wtf (server context utility)
-echo "[+] Installing wtf context utility in $BIN_DIR..."
-cat <<'EOF' > "$BIN_DIR/wtf"
-#!/usr/bin/env bash
-# ==============================================================================
-# wtf - Server Context & System State Utility
-# ==============================================================================
+    local found_bin
+    found_bin="$(find "$tmp_dir" -type f -name "$bin_search_name" | sed -n '1p' || true)"
+    if [ -z "$found_bin" ] || [ ! -f "$found_bin" ]; then
+        rm -rf "$tmp_dir"
+        die "Binary '$bin_search_name' not found inside $archive_name"
+    fi
 
-# Color and style definitions
-BOLD_YELLOW="\033[1;33m"
-BOLD_CYAN="\033[1;36m"
-BOLD_WHITE="\033[1;37m"
-RESET="\033[0m"
+    install -m 755 "$found_bin" "$BIN_DIR/$install_name"
+    if [ "$also_usr_local" -eq 1 ]; then
+        install_usr_local_bin "$BIN_DIR/$install_name" "$install_name"
+    fi
 
-echo -e "\n${BOLD_WHITE}=== Server Context ===${RESET}"
-echo -e "${BOLD_YELLOW}Internal IP: $(hostname -I 2>/dev/null | awk '{print $1}' || echo 'N/A')${RESET}"
-echo -e "${BOLD_CYAN}Directory:   $(pwd)${RESET}"
-echo -e "Date:        $(date '+%Y-%m-%d')"
-echo -e "Time:        $(date '+%H:%M:%S (%Z)')"
-echo -e "User:        $(whoami) (UID: $EUID)"
-echo -e "Hostname:    $(hostname -f 2>/dev/null || hostname)"
-echo -e "Public IP:   $(curl -s --connect-timeout 2 ifconfig.me 2>/dev/null || echo 'N/A')"
-echo -e "OS:          $(grep -oP '(?<=PRETTY_NAME=).+' /etc/os-release 2>/dev/null | tr -d '\"' || uname -sr)"
-echo -e "Uptime:      $(uptime -p 2>/dev/null || uptime | awk -F'( |,|:)+' '{print $6,\"hrs,\",$7,\"min\"}')"
-echo -e "${BOLD_WHITE}======================${RESET}"
-EOF
-chmod +x "$BIN_DIR/wtf"
-if [ -w /usr/local/bin ] || [ "$(id -u)" -eq 0 ]; then
-    install -m 755 "$BIN_DIR/wtf" /usr/local/bin/wtf 2>/dev/null || true
-elif command -v sudo >/dev/null 2>&1; then
-    sudo install -m 755 "$BIN_DIR/wtf" /usr/local/bin/wtf 2>/dev/null || true
-fi
+    rm -rf "$tmp_dir"
+    log_info "Installed $install_name -> $BIN_DIR/$install_name"
+}
 
-echo "[+] Standalone tool fallbacks verified in $BIN_DIR."
+install_raw_binary() {
+    local tool_name="$1"
+    local url="$2"
+    local expected_sha="$3"
+    local install_name="$4"
+
+    if is_dry_run; then
+        log_dry "Would download $url, verify SHA256 ($expected_sha), and install $install_name -> $BIN_DIR/$install_name"
+        return 0
+    fi
+
+    local tmp_dir
+    tmp_dir="$(mktemp -d)"
+    local tmp_bin="$tmp_dir/$install_name"
+
+    if ! download_file "$url" "$tmp_bin"; then
+        rm -rf "$tmp_dir"
+        die "Failed to download $tool_name from $url"
+    fi
+
+    if ! verify_sha256 "$tmp_bin" "$expected_sha"; then
+        rm -rf "$tmp_dir"
+        die "SHA256 verification failed for $tool_name"
+    fi
+
+    install -m 755 "$tmp_bin" "$BIN_DIR/$install_name"
+    rm -rf "$tmp_dir"
+    log_info "Installed $install_name -> $BIN_DIR/$install_name"
+}
+
+install_zoxide() {
+    if command -v zoxide >/dev/null 2>&1; then
+        return 0
+    fi
+    log_info "Installing zoxide standalone (v$PIN_ZOXIDE_VERSION)..."
+    local target=""
+    local sha=""
+    case "${OS_KERNEL}:${ARCH}" in
+        Linux:x86_64)
+            target="x86_64-unknown-linux-musl"
+            sha="$PIN_ZOXIDE_SHA256_LINUX_X86_64"
+            ;;
+        Linux:aarch64)
+            target="aarch64-unknown-linux-musl"
+            sha="$PIN_ZOXIDE_SHA256_LINUX_AARCH64"
+            ;;
+        Darwin:x86_64)
+            target="x86_64-apple-darwin"
+            sha="$PIN_ZOXIDE_SHA256_DARWIN_X86_64"
+            ;;
+        Darwin:aarch64)
+            target="aarch64-apple-darwin"
+            sha="$PIN_ZOXIDE_SHA256_DARWIN_AARCH64"
+            ;;
+    esac
+    local asset="zoxide-${PIN_ZOXIDE_VERSION}-${target}.tar.gz"
+    local url="https://github.com/ajeetdsouza/zoxide/releases/download/v${PIN_ZOXIDE_VERSION}/${asset}"
+    install_from_tarball "zoxide" "$url" "$sha" "$asset" "zoxide" "zoxide" 0
+}
+
+install_lazygit() {
+    if command -v lazygit >/dev/null 2>&1; then
+        return 0
+    fi
+    log_info "Installing lazygit standalone (v$PIN_LAZYGIT_VERSION)..."
+    local platform=""
+    local sha=""
+    case "${OS_KERNEL}:${ARCH}" in
+        Linux:x86_64)
+            platform="linux_x86_64"
+            sha="$PIN_LAZYGIT_SHA256_LINUX_X86_64"
+            ;;
+        Linux:aarch64)
+            platform="linux_arm64"
+            sha="$PIN_LAZYGIT_SHA256_LINUX_AARCH64"
+            ;;
+        Darwin:x86_64)
+            platform="darwin_x86_64"
+            sha="$PIN_LAZYGIT_SHA256_DARWIN_X86_64"
+            ;;
+        Darwin:aarch64)
+            platform="darwin_arm64"
+            sha="$PIN_LAZYGIT_SHA256_DARWIN_AARCH64"
+            ;;
+    esac
+    local asset="lazygit_${PIN_LAZYGIT_VERSION}_${platform}.tar.gz"
+    local url="https://github.com/jesseduffield/lazygit/releases/download/v${PIN_LAZYGIT_VERSION}/${asset}"
+    install_from_tarball "lazygit" "$url" "$sha" "$asset" "lazygit" "lazygit" 1
+}
+
+install_tealdeer() {
+    if ! command -v tldr >/dev/null 2>&1 && ! command -v tealdeer >/dev/null 2>&1; then
+        log_info "Installing tealdeer (tldr) standalone ($PIN_TEALDEER_VERSION)..."
+        local asset=""
+        local sha=""
+        case "${OS_KERNEL}:${ARCH}" in
+            Linux:x86_64)
+                asset="tealdeer-linux-x86_64-musl"
+                sha="$PIN_TEALDEER_SHA256_LINUX_X86_64"
+                ;;
+            Linux:aarch64)
+                asset="tealdeer-linux-aarch64-musl"
+                sha="$PIN_TEALDEER_SHA256_LINUX_AARCH64"
+                ;;
+            Darwin:x86_64)
+                asset="tealdeer-macos-x86_64"
+                sha="$PIN_TEALDEER_SHA256_DARWIN_X86_64"
+                ;;
+            Darwin:aarch64)
+                asset="tealdeer-macos-aarch64"
+                sha="$PIN_TEALDEER_SHA256_DARWIN_AARCH64"
+                ;;
+        esac
+        local url="https://github.com/tealdeer-rs/tealdeer/releases/download/${PIN_TEALDEER_VERSION}/${asset}"
+        install_raw_binary "tealdeer" "$url" "$sha" "tldr"
+    fi
+
+    if is_dry_run; then
+        log_dry "Would update tldr cache if tldr is installed"
+    elif command -v tldr >/dev/null 2>&1; then
+        tldr --update >/dev/null 2>&1 || true
+    fi
+}
+
+install_eza() {
+    if command -v eza >/dev/null 2>&1; then
+        return 0
+    fi
+    if [ "$OS_KERNEL" = "Darwin" ]; then
+        log_warn "Skipping standalone eza binary fallback on Darwin (handled by Homebrew)."
+        return 0
+    fi
+    log_info "Installing eza standalone ($PIN_EZA_VERSION)..."
+    local sha=""
+    case "$ARCH" in
+        x86_64)
+            sha="$PIN_EZA_SHA256_LINUX_X86_64"
+            ;;
+        aarch64)
+            sha="$PIN_EZA_SHA256_LINUX_AARCH64"
+            ;;
+    esac
+    local asset="eza_${ARCH}-unknown-linux-gnu.tar.gz"
+    local url="https://github.com/eza-community/eza/releases/download/${PIN_EZA_VERSION}/${asset}"
+    install_from_tarball "eza" "$url" "$sha" "$asset" "eza" "eza" 0
+}
+
+install_bat() {
+    if command -v bat >/dev/null 2>&1 || command -v batcat >/dev/null 2>&1; then
+        return 0
+    fi
+    log_info "Installing bat standalone (v$PIN_BAT_VERSION)..."
+    local target=""
+    local sha=""
+    case "${OS_KERNEL}:${ARCH}" in
+        Linux:x86_64)
+            target="x86_64-unknown-linux-musl"
+            sha="$PIN_BAT_SHA256_LINUX_X86_64"
+            ;;
+        Linux:aarch64)
+            target="aarch64-unknown-linux-musl"
+            sha="$PIN_BAT_SHA256_LINUX_AARCH64"
+            ;;
+        Darwin:x86_64)
+            target="x86_64-apple-darwin"
+            sha="$PIN_BAT_SHA256_DARWIN_X86_64"
+            ;;
+        Darwin:aarch64)
+            target="aarch64-apple-darwin"
+            sha="$PIN_BAT_SHA256_DARWIN_AARCH64"
+            ;;
+    esac
+    local asset="bat-v${PIN_BAT_VERSION}-${target}.tar.gz"
+    local url="https://github.com/sharkdp/bat/releases/download/v${PIN_BAT_VERSION}/${asset}"
+    install_from_tarball "bat" "$url" "$sha" "$asset" "bat" "bat" 0
+}
+
+install_fd() {
+    if command -v fd >/dev/null 2>&1 || command -v fdfind >/dev/null 2>&1; then
+        return 0
+    fi
+    log_info "Installing fd standalone (v$PIN_FD_VERSION)..."
+    local target=""
+    local sha=""
+    case "${OS_KERNEL}:${ARCH}" in
+        Linux:x86_64)
+            target="x86_64-unknown-linux-musl"
+            sha="$PIN_FD_SHA256_LINUX_X86_64"
+            ;;
+        Linux:aarch64)
+            target="aarch64-unknown-linux-musl"
+            sha="$PIN_FD_SHA256_LINUX_AARCH64"
+            ;;
+        Darwin:x86_64)
+            target="x86_64-apple-darwin"
+            sha="$PIN_FD_SHA256_DARWIN_X86_64"
+            ;;
+        Darwin:aarch64)
+            target="aarch64-apple-darwin"
+            sha="$PIN_FD_SHA256_DARWIN_AARCH64"
+            ;;
+    esac
+    local asset="fd-v${PIN_FD_VERSION}-${target}.tar.gz"
+    local url="https://github.com/sharkdp/fd/releases/download/v${PIN_FD_VERSION}/${asset}"
+    install_from_tarball "fd" "$url" "$sha" "$asset" "fd" "fd" 0
+}
+
+install_glow() {
+    if command -v glow >/dev/null 2>&1; then
+        return 0
+    fi
+    log_info "Installing glow standalone (v$PIN_GLOW_VERSION)..."
+    local platform=""
+    local sha=""
+    case "${OS_KERNEL}:${ARCH}" in
+        Linux:x86_64)
+            platform="Linux_x86_64"
+            sha="$PIN_GLOW_SHA256_LINUX_X86_64"
+            ;;
+        Linux:aarch64)
+            platform="Linux_arm64"
+            sha="$PIN_GLOW_SHA256_LINUX_AARCH64"
+            ;;
+        Darwin:x86_64)
+            platform="Darwin_x86_64"
+            sha="$PIN_GLOW_SHA256_DARWIN_X86_64"
+            ;;
+        Darwin:aarch64)
+            platform="Darwin_arm64"
+            sha="$PIN_GLOW_SHA256_DARWIN_AARCH64"
+            ;;
+    esac
+    local asset="glow_${PIN_GLOW_VERSION}_${platform}.tar.gz"
+    local url="https://github.com/charmbracelet/glow/releases/download/v${PIN_GLOW_VERSION}/${asset}"
+    install_from_tarball "glow" "$url" "$sha" "$asset" "glow" "glow" 0
+}
+
+install_fastfetch() {
+    if command -v fastfetch >/dev/null 2>&1; then
+        return 0
+    fi
+    log_info "Installing fastfetch standalone ($PIN_FASTFETCH_VERSION)..."
+    local asset=""
+    local sha=""
+    case "${OS_KERNEL}:${ARCH}" in
+        Linux:x86_64)
+            asset="fastfetch-linux-amd64.tar.gz"
+            sha="$PIN_FASTFETCH_SHA256_LINUX_X86_64"
+            ;;
+        Linux:aarch64)
+            asset="fastfetch-linux-aarch64.tar.gz"
+            sha="$PIN_FASTFETCH_SHA256_LINUX_AARCH64"
+            ;;
+        Darwin:x86_64 | Darwin:aarch64)
+            asset="fastfetch-macos-universal.tar.gz"
+            sha="$PIN_FASTFETCH_SHA256_DARWIN_UNIVERSAL"
+            ;;
+    esac
+    local url="https://github.com/fastfetch-cli/fastfetch/releases/download/${PIN_FASTFETCH_VERSION}/${asset}"
+    install_from_tarball "fastfetch" "$url" "$sha" "$asset" "fastfetch" "fastfetch" 0
+}
+
+install_cliamp() {
+    if command -v cliamp >/dev/null 2>&1; then
+        return 0
+    fi
+    log_info "Installing cliamp standalone (v$PIN_CLIAMP_VERSION)..."
+    local platform=""
+    local sha=""
+    case "${OS_KERNEL}:${ARCH}" in
+        Linux:x86_64)
+            platform="linux-amd64"
+            sha="$PIN_CLIAMP_SHA256_LINUX_X86_64"
+            ;;
+        Linux:aarch64)
+            platform="linux-arm64"
+            sha="$PIN_CLIAMP_SHA256_LINUX_AARCH64"
+            ;;
+        Darwin:x86_64)
+            platform="darwin-amd64"
+            sha="$PIN_CLIAMP_SHA256_DARWIN_X86_64"
+            ;;
+        Darwin:aarch64)
+            platform="darwin-arm64"
+            sha="$PIN_CLIAMP_SHA256_DARWIN_AARCH64"
+            ;;
+    esac
+    local asset="cliamp-${platform}"
+    local url="https://github.com/bjarneo/cliamp/releases/download/v${PIN_CLIAMP_VERSION}/${asset}"
+    install_raw_binary "cliamp" "$url" "$sha" "cliamp"
+}
+
+install_wtf() {
+    local wtf_src="$CLI_ROOT/bin/wtf"
+    if [ ! -f "$wtf_src" ]; then
+        die "Canonical wtf script not found: $wtf_src"
+    fi
+    if is_dry_run; then
+        log_dry "Would install $wtf_src -> $BIN_DIR/wtf"
+        install_usr_local_bin "$wtf_src" "wtf"
+        return 0
+    fi
+    log_info "Installing wtf context utility in $BIN_DIR..."
+    install -m 755 "$wtf_src" "$BIN_DIR/wtf"
+    install_usr_local_bin "$BIN_DIR/wtf" "wtf"
+}
+
+for tool in "${FALLBACK_TOOLS[@]}"; do
+    case "$tool" in
+        zoxide)
+            install_zoxide
+            ;;
+        lazygit)
+            install_lazygit
+            ;;
+        tealdeer)
+            install_tealdeer
+            ;;
+        eza)
+            install_eza
+            ;;
+        bat)
+            install_bat
+            ;;
+        fd)
+            install_fd
+            ;;
+        glow)
+            install_glow
+            ;;
+        fastfetch)
+            install_fastfetch
+            ;;
+        cliamp)
+            install_cliamp
+            ;;
+        wtf)
+            install_wtf
+            ;;
+        *)
+            log_warn "Unknown fallback tool '$tool'; skipping."
+            ;;
+    esac
+done
+
+log_info "Standalone tool fallbacks complete ($CLI_PROFILE profile)."
