@@ -5,3 +5,4 @@ gtk-titlebar = true
 gtk-tabs-location = top
 window-padding-y = 10,4
 custom-shader = shaders/cursor_smear.glsl
+shell-integration-features = cursor,no-sudo,title,ssh-env,ssh-terminfo,path

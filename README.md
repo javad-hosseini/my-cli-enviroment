@@ -102,7 +102,7 @@ Dedicated wrappers for Debian/Ubuntu and Red Hat/Fedora also accept `--profile` 
 ```
 
 ### Option 3: Desktop Ghostty Terminal Installer (Separate from Server Setup)
-For desktop workstations (not headless servers), a standalone installer installs **Ghostty**, **`chafa`**, and **`yazi`**, deploys the TokyoNight config & smooth cursor smear shader (`dotfiles/ghostty/`), optionally deploys the Niri `opacity-1-solid.kdl` rule (when `~/.config/niri` exists), and applies the Powerlevel10k `STATUS_OK` contrast fix to `~/.p10k.zsh`:
+For desktop workstations (not headless servers), a standalone installer installs **Ghostty**, **`chafa`**, and **`yazi`**, deploys the TokyoNight config (with `ssh-env,ssh-terminfo` enabled so remote SSH sessions render/type cleanly) & smooth cursor smear shader (`dotfiles/ghostty/`), optionally deploys the Niri `opacity-1-solid.kdl` rule (when `~/.config/niri` exists), and applies the Powerlevel10k `STATUS_OK` contrast fix to `~/.p10k.zsh`:
 
 ```bash
 # Preview changes without modifying system packages or $HOME
@@ -115,7 +115,7 @@ For desktop workstations (not headless servers), a standalone installer installs
 ./install-ghostty.sh --skip-packages
 ```
 
-### Option 3: Deploying on a Remote Server via User-Created Tarball
+### Option 4: Deploying on a Remote Server via User-Created Tarball
 The repository does not bundle a pre-built archive. To ship a clean copy from your local checkout to a remote host:
 
 ```bash
@@ -134,13 +134,13 @@ All configuration files are versioned in [`dotfiles/`](dotfiles/) and deployed t
 
 | Configuration File | Installed Location | Key Settings & Customizations |
 | :--- | :--- | :--- |
-| **Zsh Config** | `~/.zshrc` | 50k command history, instant prompt, rich fzf previews, ergonomic aliases, `siktir` (`killall`/`pkill`). |
-| **Powerlevel10k** | `~/.p10k.zsh` | Lean/Rainbow multi-segment prompt with Git status, exit codes, and execution timers. |
+| **Zsh Config** | `~/.zshrc` | 50k command history, instant prompt, rich fzf previews, ergonomic aliases, `siktir` (`killall`/`pkill`), `dufs-ui`, and `pay-respects` (`f`). |
+| **Powerlevel10k** | `~/.p10k.zsh` | Lean/Rainbow multi-segment prompt with Git status, exit codes, and execution timers (optional TokyoNight `STATUS_OK` contrast patch via `install-ghostty.sh`). |
 | **Tmux Config** | `~/.tmux.conf` | 256-color support, mouse enabled, 1-based indexing, vim pane navigation, TPM hooks. |
 | **tmux-powerline** | `~/.config/tmux-powerline/config.sh` | Single-line status, centered window list, developer dark theme, 60/90 status lengths. |
 | **Dark Theme** | `~/.config/tmux-powerline/themes/modern-dark.sh` | Custom slate/cyan 256-color theme with session, host, git, load, date, and time. |
-| **dufs Web UI** | `~/.config/dufs/assets/index.html` | Deployed from [`index.html`](index.html); served automatically by `dufs-ui` or `dufs --assets ~/.config/dufs/assets`. |
-| **Local Binaries** | `~/.local/bin/`, `~/.cargo/bin/` | `wtf` (plus standalone binaries when needed) and Rust/Cargo binaries (`rustc`, `cargo`, `rustup`, `dufs`). |
+| **dufs Web UI** | `~/.config/dufs/assets/index.html` | Deployed from [`index.html`](index.html) (light/dark-aware custom checkboxes, upload/download/preview/search/auth); served by `dufs-ui`. |
+| **Local Binaries** | `~/.local/bin/`, `~/.cargo/bin/` | `wtf`, `pay-respects` (+ helpers), standalone fallbacks when needed, and Rust/Cargo binaries (`rustc`, `cargo`, `rustup`, `dufs`). |
 
 ---
 
@@ -181,7 +181,13 @@ All configuration files are versioned in [`dotfiles/`](dotfiles/) and deployed t
 - **`dufs-ui [flags] [path]`**: Starts `dufs` with the custom web UI at `~/.config/dufs/assets/index.html` (e.g., `dufs-ui -A -p 5000` for full upload/delete/search/zip access, or `dufs-ui -a user:pass@/:rw` for authentication; native `dufs` remains untouched).
 - **`f`**: Corrects your previous mistyped command via `pay-respects` (also supports inline `Ctrl+X Ctrl+X` and `command_not_found_handler`).
 
-### 🪟 5. Tmux & tmux-powerline
+### 🖥️ 5. Desktop Extras (`install-ghostty.sh`)
+- **`ghostty`**: GPU-accelerated terminal with TokyoNight theme, cursor smear shader, and `ssh-env,ssh-terminfo` enabled for clean SSH sessions (`Ctrl+Shift+,` hot-reloads config).
+- **`yazi`**: Terminal file manager with live full-resolution image previews via Kitty Graphics Protocol.
+- **`chafa <image|gif>`**: Inline image and animated GIF viewer in Ghostty.
+- **`xdg-open .`** *(Linux)* / **`open .`** *(macOS)*: Opens the current directory in the system GUI file manager.
+
+### 🪟 6. Tmux & tmux-powerline
 - **Prefix Key**: **`Ctrl + b`**
 - **`Prefix + |`**: Split window horizontally (side-by-side, retaining current path).
 - **`Prefix + -`**: Split window vertically (top-and-bottom, retaining current path).

@@ -10,14 +10,16 @@
 <script>try{var t=localStorage.getItem("ft.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root{
+  color-scheme:light;
   --bg:#f4f5f7;--panel:#fff;--panel2:#f0f2f6;--line:#e2e5ec;--text:#1a1e27;--mut:#677085;
   --acc:#2563eb;--danger:#dc2626;--ok:#16a34a;--r:12px;
   --shadow:0 1px 2px rgba(16,24,40,.06),0 6px 20px rgba(16,24,40,.06);
 }
 @media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){--bg:#0e1014;--panel:#161920;--panel2:#1d212b;--line:#262b36;--text:#e6e8ee;--mut:#8b93a7;--acc:#5b94ff;--danger:#ff6b7a;--ok:#3ecf8e;--shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35)}
+  :root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1014;--panel:#161920;--panel2:#1d212b;--line:#262b36;--text:#e6e8ee;--mut:#8b93a7;--acc:#5b94ff;--danger:#ff6b7a;--ok:#3ecf8e;--shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35)}
 }
-:root[data-theme="dark"]{--bg:#0e1014;--panel:#161920;--panel2:#1d212b;--line:#262b36;--text:#e6e8ee;--mut:#8b93a7;--acc:#5b94ff;--danger:#ff6b7a;--ok:#3ecf8e;--shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35)}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1014;--panel:#161920;--panel2:#1d212b;--line:#262b36;--text:#e6e8ee;--mut:#8b93a7;--acc:#5b94ff;--danger:#ff6b7a;--ok:#3ecf8e;--shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35)}
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -41,12 +43,12 @@ body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-ap
 #qclear{position:absolute;right:4px}
 .tools{grid-area:tools;display:flex;gap:6px;align-items:center}
 
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 12px;border:1px solid transparent;border-radius:10px;background:var(--acc);color:#fff;font:inherit;font-weight:550;cursor:pointer;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 12px;border:1px solid transparent;border-radius:10px;background:var(--acc);color:#fff;font:inherit;font-weight:550;cursor:pointer;white-space:nowrap;transition:filter .12s ease,background-color .12s ease,border-color .12s ease}
 .btn.ghost{background:var(--panel);color:var(--text);border-color:var(--line)}
 .btn.danger{background:var(--danger)}
 .btn:hover{filter:brightness(1.07)}
 .btn.sq{width:38px;padding:0}
-.ibtn{width:32px;height:32px;display:inline-grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--mut);cursor:pointer;text-decoration:none;padding:0}
+.ibtn{width:32px;height:32px;display:inline-grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--mut);cursor:pointer;text-decoration:none;padding:0;transition:background-color .12s ease,color .12s ease}
 .ibtn:hover{background:var(--panel2);color:var(--text)}
 .ibtn.danger:hover{color:var(--danger)}
 
@@ -74,12 +76,17 @@ a.crumb:hover{background:var(--panel2)}
 .th[aria-sort=ascending]::after{content:" ▲";font-size:9px}
 .th[aria-sort=descending]::after{content:" ▼";font-size:9px}
 .th[aria-sort]{color:var(--text)}
-.item{min-height:54px;border-bottom:1px solid var(--line)}
+.item{min-height:54px;border-bottom:1px solid var(--line);transition:background-color .12s ease}
 .item:last-child{border-bottom:0}
-.item:hover{background:color-mix(in srgb,var(--acc) 5%,transparent)}
+.item:hover{background:color-mix(in srgb,var(--acc) 6%,transparent)}
 .item.sel{background:color-mix(in srgb,var(--acc) 11%,transparent)}
 .chk{grid-area:chk;display:grid;place-items:center;overflow:hidden;width:var(--chk);height:40px;cursor:pointer}
-.chk input{width:16px;height:16px;margin:0;accent-color:var(--acc);cursor:pointer}
+.chk input{appearance:none;-webkit-appearance:none;width:16px;height:16px;margin:0;border:1.5px solid color-mix(in srgb,var(--mut) 55%,var(--line));border-radius:5px;background:var(--panel);cursor:pointer;display:grid;place-items:center;transition:background-color .14s ease,border-color .14s ease,box-shadow .14s ease}
+.chk input:hover{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 14%,transparent)}
+.chk input:checked,.chk input:indeterminate{background:var(--acc);border-color:var(--acc)}
+.chk input::after{content:"";width:9px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translateY(-1px) rotate(-45deg);opacity:0;transition:opacity .12s ease}
+.chk input:checked::after{opacity:1}
+.chk input:indeterminate::after{width:8px;height:0;border-left:0;border-bottom:2px solid #fff;transform:none;opacity:1}
 .main{grid-area:main;display:flex;align-items:center;gap:12px;min-width:0;padding:8px 0;color:inherit;text-decoration:none}
 .nm{min-width:0;display:flex;flex-direction:column}
 .n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-weight:500}
@@ -802,6 +809,8 @@ $("#btn-auth").onclick = async () => {
 const THEMES = ["auto", "light", "dark"]; let theme = THEMES.includes(store.get("ft.theme")) ? store.get("ft.theme") : "auto";
 function applyTheme() {
   theme === "auto" ? delete root.dataset.theme : (root.dataset.theme = theme);
+  const mc = $('meta[name="color-scheme"]');
+  if (mc) mc.content = theme === "auto" ? "light dark" : theme;
   const b = $("#btn-theme"); b.replaceChildren(icon(theme === "auto" ? "auto" : theme === "light" ? "sun" : "moon"));
   b.title = "Theme: " + theme;
 }

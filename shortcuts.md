@@ -31,6 +31,9 @@ This guide documents all active keyboard shortcuts, fuzzy search integrations, i
 | **`cliamp`** | **Audio Player** | Terminal audio workstation with visualizer, 10-band EQ, and streaming support. |
 | **`dufs-ui`** | **Web File Server** | Launches `dufs` with the custom deployed web UI (`~/.config/dufs/assets/index.html`). |
 | **`f`** | **Command Fixer** | Suggests fixes for mistyped previous commands via `pay-respects` (also `Ctrl+X Ctrl+X` inline). |
+| **`yazi`** | **Terminal File Manager** | Browse files with live image previews in Ghostty (`install-ghostty.sh`). |
+| **`chafa <img/gif>`** | **Inline Image Viewer** | Renders images and animated GIFs inside Ghostty (`install-ghostty.sh`). |
+| **`xdg-open .`** | **Open File Manager** | Opens the current directory in the desktop GUI file manager (`open .` on macOS). |
 | **`Prefix + |` / `-`** | **Tmux Splits** | Split tmux window horizontally or vertically retaining current path (`Prefix` = `Ctrl+b`). |
 | **`Prefix + h/j/k/l`** | **Tmux Navigation** | Vim-style movement between active tmux panes. |
 
@@ -202,6 +205,9 @@ Your prompt is powered by **Powerlevel10k** with instant startup caching and Ner
 | **`wtf`** | Server Context | Displays instant server context: Internal IP, directory, user, hostname, public IP, OS release, and uptime. |
 | **`dufs-ui [flags]`** | File Transfer UI | Runs `dufs --assets ~/.config/dufs/assets "$@"` (e.g. `dufs-ui -A -p 5000`); native `dufs` remains untouched. |
 | **`f`** | Fix Last Command | Runs `pay-respects` on the previous mistyped command (`Ctrl+X Ctrl+X` fixes inline). |
+| **`xdg-open .`** | GUI File Manager | Opens current directory in the system file manager (`open .` on macOS). |
+| **`yazi`** | Terminal File Manager | Desktop extra (`install-ghostty.sh`): browse files with image previews in Ghostty. |
+| **`chafa <file>`** | Inline Image/GIF | Desktop extra (`install-ghostty.sh`): display images/GIFs directly in Ghostty. |
 | **`siktir <process>`** | Terminate Process | Kills all running process instances by name (`killall <proc>`). Supports tab completion (`siktir chro<tab>`). |
 | **`sik`** | Fast Clear | Clears the terminal screen (`alias sik='clear'`). |
 | **`clear`** | System Clear | Native terminal clear command (remains fully active). |
