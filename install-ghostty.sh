@@ -2,7 +2,7 @@
 # ==============================================================================
 # install-ghostty.sh - Standalone Desktop Installer for Ghostty Terminal
 # Separate from server installers (install.sh / install-debian.sh / install-redhat.sh).
-# Installs Ghostty, chafa, and yazi, deploys TokyoNight config & cursor smear
+# Installs Ghostty, chafa, and yazi, deploys TokyoNight config & cursor smear/tilt/glide
 # shader, applies optional Niri opacity rule, and updates p10k STATUS_OK contrast.
 # ==============================================================================
 

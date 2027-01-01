@@ -102,7 +102,7 @@ Dedicated wrappers for Debian/Ubuntu and Red Hat/Fedora also accept `--profile` 
 ```
 
 ### Option 3: Desktop Ghostty Terminal Installer (Separate from Server Setup)
-For desktop workstations (not headless servers), a standalone installer installs **Ghostty**, **`chafa`**, and **`yazi`**, deploys the TokyoNight config (with `ssh-env,ssh-terminfo` enabled so remote SSH sessions render/type cleanly) & smooth cursor smear shader (`dotfiles/ghostty/`), optionally deploys the Niri `opacity-1-solid.kdl` rule (when `~/.config/niri` exists), and applies the Powerlevel10k `STATUS_OK` contrast fix to `~/.p10k.zsh`:
+For desktop workstations (not headless servers), a standalone installer installs **Ghostty**, **`chafa`**, and **`yazi`**, deploys the TokyoNight config (with `ssh-env,ssh-terminfo` enabled so remote SSH sessions render/type cleanly) & Neovide-style cursor smear/tilt/glide shader (`dotfiles/ghostty/`), optionally deploys the Niri `opacity-1-solid.kdl` rule (when `~/.config/niri` exists), and applies the Powerlevel10k `STATUS_OK` contrast fix to `~/.p10k.zsh`:
 
 ```bash
 # Preview changes without modifying system packages or $HOME
@@ -114,6 +114,22 @@ For desktop workstations (not headless servers), a standalone installer installs
 # Deploy/update configs only (skip package installation)
 ./install-ghostty.sh --skip-packages
 ```
+
+#### Cursor Animation Shader (`dotfiles/ghostty/shaders/cursor_smear.glsl`)
+Ghostty does not ship native cursor-glide settings, so `cursor_smear.glsl` combines three effects using Ghostty's GLSL shader uniforms (`iCurrentCursor`, `iPreviousCursor`, `iBackgroundColor`, `iCurrentCursorColor`):
+- **Trail smear:** TokyoNight Blue (`#7aa2f7`) → Purple (`#bb9af7`) gradient fading behind the moving cursor.
+- **Dynamic tilt/skew:** Slants forward like `/` when typing right, `\` when moving left, and settles upright via `easeOutCubic`.
+- **Smooth glide interpolation:** Interpolates the cursor smoothly between old and new positions (fast for single-character typing, smoother for line jumps such as `\` + Enter).
+
+| Constant | Default | Purpose |
+| --- | --- | --- |
+| `DURATION` | `0.40` | Trail fade duration (seconds) |
+| `SKEW_DURATION` | `0.30` | Tilt/skew settle duration (seconds) |
+| `MAX_SKEW` | `0.35` | Max horizontal slant ratio of cursor height (~19°) |
+| `GLIDE_DURATION_MIN` | `0.08` | Glide duration for single-character moves (seconds) |
+| `GLIDE_DURATION_MAX` | `0.18` | Glide duration for line jumps / long moves (seconds) |
+
+After editing `~/.config/ghostty/shaders/cursor_smear.glsl`, press **`Ctrl+Shift+,`** inside Ghostty to hot-reload.
 
 ### Option 4: Deploying on a Remote Server via User-Created Tarball
 The repository does not bundle a pre-built archive. To ship a clean copy from your local checkout to a remote host:
@@ -182,7 +198,7 @@ All configuration files are versioned in [`dotfiles/`](dotfiles/) and deployed t
 - **`f`**: Corrects your previous mistyped command via `pay-respects` (also supports inline `Ctrl+X Ctrl+X` and `command_not_found_handler`).
 
 ### 🖥️ 5. Desktop Extras (`install-ghostty.sh`)
-- **`ghostty`**: GPU-accelerated terminal with TokyoNight theme, cursor smear shader, and `ssh-env,ssh-terminfo` enabled for clean SSH sessions (`Ctrl+Shift+,` hot-reloads config).
+- **`ghostty`**: GPU-accelerated terminal with TokyoNight theme, Neovide-style cursor smear + tilt/skew + smooth glide shader (`cursor_smear.glsl`), and `ssh-env,ssh-terminfo` enabled for clean SSH sessions (`Ctrl+Shift+,` hot-reloads config).
 - **`yazi`**: Terminal file manager with live full-resolution image previews via Kitty Graphics Protocol.
 - **`chafa <image|gif>`**: Inline image and animated GIF viewer in Ghostty.
 - **`xdg-open .`** *(Linux)* / **`open .`** *(macOS)*: Opens the current directory in the system GUI file manager.
